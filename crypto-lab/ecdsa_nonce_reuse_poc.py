@@ -70,20 +70,38 @@ def sign_with_fixed_nonce(
 
 
 def recover_private_key_from_reused_nonce(
-    sig1: Tuple[int, int, int], sig2: Tuple[int, int, int]
+    sig1: Tuple[int, int, int], sig2: Tuple[int, int, int], order_n: int = P256_N
 ) -> Tuple[int, int]:
-    """Recovers (k, d) from two ECDSA signatures sharing the same r."""
+    """Recovers (k, d) from two ECDSA signatures sharing the same r over group order n."""
     r1, s1, z1 = sig1
     r2, s2, z2 = sig2
     if r1 != r2 or s1 == s2:
         raise ValueError("Signatures do not exhibit vulnerable nonce reuse")
-    k_rec = ((z1 - z2) * pow((s1 - s2) % P256_N, -1, P256_N)) % P256_N
-    d_rec = (pow(r1, -1, P256_N) * (s1 * k_rec - z1)) % P256_N
+    k_rec = ((z1 - z2) * pow((s1 - s2) % order_n, -1, order_n)) % order_n
+    d_rec = (pow(r1, -1, order_n) * (s1 * k_rec - z1)) % order_n
     return (k_rec, d_rec)
 
 
+def run_f17_toy_poc() -> None:
+    """Part 1: Hand-verifiable E(F_17) nonce reuse matching Report Section 3.3."""
+    order_n = 19
+    true_d, reused_k, r_val = 5, 6, 16
+    z1, s1 = 10, 15
+    z2, s2 = 4, 14
+    rec_k, rec_d = recover_private_key_from_reused_nonce(
+        (r_val, s1, z1), (r_val, s2, z2), order_n=order_n
+    )
+    assert rec_k == reused_k and rec_d == true_d
+    print(
+        f"[SEC-06 PART 1 E(F_17)] n={order_n}, r={r_val}, s1={s1}, s2={s2} "
+        f"-> recovered k={rec_k}, d_A={rec_d}"
+    )
+
+
 def run_sec06_poc() -> None:
-    """Executes SEC-06 attack and verifies RFC 6979 / Ed25519 defenses."""
+    """Executes SEC-06 attack (F_17 + NIST P-256) and verifies RFC 6979 / Ed25519 defenses."""
+    run_f17_toy_poc()
+
     true_d = 1 + secrets.randbelow(P256_N - 2)
     reused_k = 1 + secrets.randbelow(P256_N - 2)
 

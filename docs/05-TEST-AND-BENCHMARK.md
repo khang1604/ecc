@@ -15,8 +15,8 @@ Mỗi kịch bản được tổ chức theo cấu trúc **Arrange – Act – A
 | **SEC-03** | **Tấn công giả mạo MITM (Key Swap)** | Server độc hại thay `spk_pub_B` trong `PrekeyBundle` bằng khóa công khai của kẻ tấn công nhưng giữ nguyên `ik_pub_B`, hoặc thay `ephemeral_pubkey` trong gói tin đã ký. | Client Alice phát hiện sai chữ ký `spk_sig_B` và hủy bắt tay ngay lập tức; Client Bob phát hiện sai chữ ký gói tin và từ chối giải mã. |
 | **SEC-04** | **Tấn công đường cong không hợp lệ & Nhóm con nhỏ** | (a) Gửi tọa độ $(x^*, y^*)$ không thỏa $y^2 \equiv x^3 - 3x + b \pmod p$ vào bước ECDH P-256.<br>(b) Gửi điểm bậc nhỏ (order 1, 2, 4, 8) vào bước X25519. | (a) Lớp PKV trả lỗi `ERR_INVALID_CURVE_POINT` trước khi thực hiện nhân vô hướng.<br>(b) X25519 phát hiện Shared Secret toàn `0x00` và trả lỗi `ERR_LOW_ORDER_POINT`. |
 | **SEC-05** | **Phát lại gói tin (Replay Attack)** | Server hoặc kẻ nghe lén gửi lại nguyên vẹn một gói tin hợp lệ mà Bob đã giải mã thành công trước đó. | Client Bob phát hiện `message_id` trùng trong `seen_message_ids` và loại bỏ gói tin (`ERR_REPLAY_DETECTED`). |
-| **SEC-06** | **Thực nghiệm khai thác ECDSA Nonce Reuse (Báo cáo §4.2 KB2)** | Trong `crypto-lab/`: ký 2 thông điệp khác nhau $m_1, m_2$ bằng cùng một nonce $k$ trên NIST P-256; chạy thuật toán khôi phục $k = (z_1-z_2)(s_1-s_2)^{-1} \bmod n$ và $d_A = r^{-1}(s_1 k - z_1) \bmod n$. | Khôi phục chính xác **100%** giá trị $k$ và khóa bí mật $d_A$ trong **< 10 ms**. Sau đó chạy đối chứng với **RFC 6979** và **Ed25519**: chứng minh hai thông điệp khác nhau luôn sinh $r_1 \neq r_2$, triệt tiêu lỗ hổng. |
-| **SEC-07** | **Phòng thủ Double Public Key Oracle (Ed25519)** | Kiểm tra đơn vị trên `Curve25519SuiteAdapter`: xác minh hàm ký không chấp nhận khóa công khai rời bên ngoài và luôn tạo chữ ký nhất quán khớp với `KeyPair` nội bộ. | 100% pass; không tồn tại đường truyền `pub_key` giả mạo vào tiến trình ký. |
+| **SEC-06** | **Thực nghiệm khai thác ECDSA Nonce Reuse (Báo cáo §4.2 KB2)** | Trong `crypto-lab/ecdsa_nonce_reuse_poc.py`: Phần 1 kiểm chứng trên $\mathbb{F}_{17}$ (`n=19, d_A=5, k=6, z1=10, z2=4`); Phần 2 ký 2 thông điệp bằng cùng nonce $k$ trên NIST P-256 và khôi phục $k, d_A$. | Khôi phục chính xác **100%** $k$ và $d_A$ trên cả $\mathbb{F}_{17}$ lẫn NIST P-256 trong **`0.0367 ms`** (`< 10 ms`); đối chứng **RFC 6979 / Ed25519** cho ra $r_1 \neq r_2$. |
+| **SEC-07** | **Phòng thủ Double Public Key Oracle (Ed25519) & Master Wrapping Key** | Kiểm tra `Curve25519` chặn `pubKey` lệch trong `signWithEd25519KeyPair`, vector RFC 7748, và **Master Wrapping Key (`AES-256-GCM extractable: false`, `IndexedDB v2`)**. | `100%` pass trong Vitest (`17/17` bài test xanh trên 3 tệp). |
 
 ---
 
@@ -35,55 +35,56 @@ Kiểm chứng khả năng trao đổi khóa, mã hóa và xác minh chữ ký c
 
 ## 3. Phòng Lab Toán Học Minh Họa (Pure-Python Math Demo)
 
-Theo gợi ý Phụ lục Báo cáo & Notebook, `crypto-lab/` chứa 1 module Python thuần (~80–120 dòng, không phụ thuộc thư viện mật mã ngoài) để trình diễn trực tiếp trước hội đồng chấm đồ án:
-- Thực hiện phép cộng điểm $P + Q$, nhân đôi điểm $2P$, nghịch đảo modulo bằng Euclid mở rộng, và thuật toán **Double-and-Add** tính $Q = d \cdot G$ trên đường cong nhỏ trên trường hữu hạn $\mathbb{F}_p$ (ví dụ $E: y^2 \equiv x^3 + 2x + 2 \pmod{17}$ hoặc $p = 97$).
-- In bảng từng bước bit nhị phân của Double-and-Add, chứng minh $d_A \cdot (d_B \cdot G) = d_B \cdot (d_A \cdot G)$ và minh họa ký/xác minh ECDSA bằng tay với số nhỏ.
+Theo gợi ý Phụ lục Báo cáo & Notebook, `crypto-lab/ecc_fp_demo.py` (~150 dòng Python thuần, không phụ thuộc thư viện mật mã ngoài) để trình diễn trực tiếp trước hội đồng chấm đồ án:
+- Thực hiện phép cộng điểm $P + Q$, nhân đôi điểm $2P$, nghịch đảo modulo bằng Euclid mở rộng, và thuật toán **Double-and-Add** tính $Q = d \cdot G$ trên đường cong nhỏ $E(\mathbb{F}_{17}): y^2 \equiv x^3 + 2x + 2 \pmod{17}$ ($G = (5, 1), n = 19$) và $E(\mathbb{F}_{97}): y^2 \equiv x^3 + 2x + 3 \pmod{97}$.
+- Khẳng định chính xác các mốc tính tay trong Báo cáo Chương 2: $2G = (6, 3)$, $3G = (10, 6)$, $19G = \mathcal{O}$, $d_A = 5 \Rightarrow Q_A = (9, 16)$, $d_B = 7 \Rightarrow Q_B = (0, 6)$, và bí mật chung $S = 5 Q_B = 7 Q_A = (10, 11)$.
 
 ---
 
-## 4. Kế Hoạch Benchmark Vi Mô (Cryptographic Micro-Benchmarks)
+## 4. Kết Quả Micro-Benchmark Thực Nghiệm (`docs/benchmark-results.json`)
 
-Đo lường trên 2 kênh bổ trợ cho nhau để lấy bảng số liệu chính xác đưa vào **Báo cáo Chương 4**:
-1. **Đo thực tế trên Web Demo (Browser Telemetry):** Mỗi tin nhắn gửi/nhận bằng **Curve25519** hoặc **NIST P-256** đều đo thời gian thật (`performance.now()`) của từng pha `ECDH`, `AES-256`/`AEAD`, `Chữ ký số` và cho phép tải xuống trực tiếp bằng nút **Tải file CSV / JSON** trong Menu `☰`.
-2. **Micro-benchmark tự động (`crypto-lab/`):** Đo lường lặp tối thiểu **1.000 – 10.000 vòng** (có bước warm-up, ghi nhận `mean`, `median`, `p95`, `p99`, và thông số CPU/OS) cho cả 2 bộ chuẩn:
+> **Môi trường đo:** Windows 11 (`AMD Ryzen 5 5500`, `15.8 GB RAM`), Python `3.13.15` + `cryptography`, 1.000 vòng lặp cho mỗi phép đo ECC/AEAD (RSA-3072 KeyGen 30 vòng, Sign 200 vòng). Dữ liệu trình duyệt (`Web Crypto API` vs `@noble/curves`) được xuất trực tiếp thành **CSV/JSON** từ Menu `☰` trên web demo `https://ecc-rose.vercel.app`.
 
-| Phép toán đo đạc | Mốc tham chiếu NIST P-256 (Báo cáo) | Mốc tham chiếu Curve25519 / Ed25519 (Báo cáo) | Mở rộng so sánh bổ sung |
-| :--- | :--- | :--- | :--- |
-| Tạo cặp khóa (KeyGen) | ~0.15 ms | ~0.04 ms | Đối chiếu thêm RSA-3072 (~180 ops/s) để minh họa tỷ lệ vượt trội của ECC. |
-| Tính Shared Secret (ECDH/X25519) | ~0.42 ms | ~0.11 ms | Đo kèm chi phí PKV (P-256) vs Clamping (X25519). |
-| Ký số (Signing) | ~0.38 ms | ~0.08 ms | So sánh ECDSA P-256 (RFC 6979) vs Ed25519. |
-| Xác minh chữ ký (Verification) | ~0.85 ms | ~0.22 ms | So sánh ECDSA P-256 vs Ed25519. |
-| Mã hóa/Giải mã AEAD (1 KB & 64 KB) | AES-256-GCM | ChaCha20-Poly1305 / XChaCha20-Poly1305 | Ghi nhận băng thông (MB/s) và cờ hỗ trợ AES-NI / ARMv8. |
+### 4.1. Đối sánh Thuật toán Bất đối xứng (cùng tầng Native — mức an toàn ~128-bit)
+
+| Thuật toán | KeyGen TB | ECDH TB | Sign TB | Verify TB | Kích thước Khóa công khai | Kích thước Chữ ký |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Curve25519 / Ed25519** | `0.0338 ms` | `0.0329 ms` | `0.0334 ms` | `0.0943 ms` | `32 bytes` | `64 bytes` |
+| **NIST P-256 (`secp256r1`)** | `0.0158 ms` | `0.0440 ms` | `0.0241 ms` | `0.0632 ms` | `65 B` raw / `91 B` SPKI (`33 B` nén) | `71 B` DER (`64 B` P1363) |
+| **RSA-3072** | `161.1246 ms` | — | `1.5787 ms` | `0.0411 ms` | `422 bytes` SPKI | `384 bytes` |
+
+*Nhận xét khoa học:* RSA-3072 tạo khóa chậm hơn ECC hơn **4.700–10.000 lần** và ký chậm hơn **47–65 lần** (chỉ xác minh nhanh nhờ $e = 65537$). Giữa hai đường cong ECC trên cùng tầng native có tối ưu phần cứng `ecp_nistz256`, **Curve25519** vẫn nhanh hơn ở phép thỏa thuận khóa `ECDH` (`0.0329 ms` vs `0.0440 ms`), khóa nhỏ nhất (`32 B`), và hằng thời gian tự nhiên.
+
+### 4.2. Đối sánh Mã hóa Xác thực AEAD (1.000 vòng mỗi mức tải)
+
+| Kích thước tin | AES-256-GCM (`mean_ms` / Băng thông) | ChaCha20-Poly1305 (`mean_ms` / Băng thông) |
+| :--- | :---: | :---: |
+| **64 B** | `0.0012 ms` (`50.86 MB/s`) | `0.0012 ms` (`50.86 MB/s`) |
+| **1 KB** | `0.0015 ms` (`651.04 MB/s`) | `0.0017 ms` (`574.45 MB/s`) |
+| **16 KB** | `0.0047 ms` (`3.324,47 MB/s`) | `0.0073 ms` (`2.140,41 MB/s`) |
 
 ---
 
-## 5. Kịch Bản Kiểm Thử Chịu Tải WebSocket Bằng Grafana k6
+## 5. Kết Quả Kiểm Thử Chịu Tải Bằng Grafana k6 (`docs/k6-results.json`)
 
-Bám sát **Báo cáo §4.3** và hướng dẫn chuẩn từ tài liệu Notebook (module `k6/websockets`):
+Toàn bộ kịch bản đã được chạy thực tế bằng **Grafana k6 `v2.4.0`** trên cùng cấu hình máy (`AMD Ryzen 5 5500`, `15.8 GB RAM`, `Node v24.15.0`):
 
-### 5.1. Hai kịch bản tải chuẩn hóa cho Vercel + Báo cáo
-1. **Profile Smoke (Vercel Online — `loadtest/smoke-vercel.js`):**
-   - Kiểm thử trực tiếp lên URL Vercel Hobby (20–50 VUs gửi/nhận tin bản mã qua REST/SSE) để xác nhận hệ thống online ổn định không nghẽn cổ chai mà không vượt quota free tier.
-2. **Profile A — Kịch bản Chuẩn theo Báo cáo §4.3 (`loadtest/profile-a-local-5k.js` → `src/bench/ws-relay-server.ts`):**
-   - Tái dùng chung Zod schema E2EE Envelope với ứng dụng chính trên 1 local WebSocket relay node gọn để đo chính xác `% CPU/RAM` và `5.000 VUs` cho Chương 4:
-   - **Ramp-up (Step-ramp):** 0 → 1.000 → 2.500 → 5.000 VUs trong 3 phút (tránh hiện tượng *connection stampede* / *thundering herd*).
-   - **Steady State:** Duy trì 5.000 kết nối WebSocket mở đồng thời trong 5 phút, gửi gói tin E2EE liên tục đạt mục tiêu thông lượng **> 12.000 msg/s**.
-   - **Ramp-down:** Đóng kết nối chủ động qua `webSocket.close()` trong 1 phút (tránh k6 bị treo chờ `gracefulStop`).
-3. **Profile B — Kịch bản Mở rộng Soak & Spike (Tham khảo Notebook §2.1):**
-   - Ramp-up 0 → 10.000 VUs (5 phút) → Soak 15 phút (phát hiện memory leak socket buffer) → Spike 50.000 VUs (2 phút, trên hạ tầng multi-node/tuned OS `ulimit -n`).
+### 5.1. Hai kịch bản đã thực thi thực tế
+1. **Profile A — WebSocket Relay 5.000 VUs Local (`loadtest/profile-a-local-5k.js` → `src/bench/ws-relay-server.ts`):**
+   - Dùng `SharedArray` nạp sẵn 200 khung E2EE Envelope 15 trường hợp lệ (chỉ đo tải định tuyến + validate Zod phía Server, tránh nghẽn Goja VM), step-ramp `0 → 1.000 → 2.500 → 5.000 VUs` và giữ kết nối bền với nhịp gửi `400 ms/tin` (`~12.500 msg/s` ở pha đỉnh).
+2. **Profile Smoke Online — Vercel Production (`loadtest/smoke-vercel.js` → `https://ecc-rose.vercel.app/api/v1/health`):**
+   - Ramp `15 → 30 VUs` trong 40s kiểm tra HTTP `GET /api/v1/health` (Vercel Fluid Compute `iad1` + Neon Postgres `SELECT 1`): **424/424 request thành công (`0.00%` lỗi, `socket_errors = 0`)**, `med = 498.13 ms`, `avg = 626.65 ms`, `p(90) = 543.73 ms`, `p(95) = 1.731,22 ms` (đuôi p95 vọt qua mốc `1500 ms` do độ trễ cold-start TLS/Neon xuyên lục địa Việt Nam → Washington D.C.).
 
-### 5.2. Ba điểm quan sát kết nối bắt buộc
-1. **Attempted Connections:** Bộ đếm tại k6 Load Generator.
-2. **Accepted Upgrades (HTTP 101):** Số liệu tại Reverse Proxy / Server HTTP upgrade hook.
-3. **Active Open Sockets:** Bảng socket mở thực tế trong bộ nhớ của Zero-Knowledge Server.
+### 5.2. Ba điểm quan sát kết nối & Ngưỡng đạt thực đo (Profile A — 5.000 VUs)
 
-### 5.3. Ngưỡng đạt (k6 Thresholds — Bắt buộc trong CI/CD)
-
-| Metric | Loại | Ngưỡng đạt (Profile A — 5.000 VUs) | Ghi chú kỹ thuật |
-| :--- | :--- | :--- | :--- |
-| `ws_connecting` | Trend | `p(95) < 1000ms` | Thời gian hoàn tất bắt tay WebSocket. |
-| `message_round_trip_time` | Custom Trend | `avg < 18ms`, `p(95) < 250ms`, `p(99) < 500ms` | Độ trễ ứng dụng từ lúc gửi đến lúc nhận `msg.deliver`/`msg.ack`. |
-| `socket_errors` | **Custom Counter** | **`count == 0`** | **Bắt buộc:** k6 mặc định thoát exit code 0 kể cả khi WS handshake lỗi hàng loạt; Counter này ép fail bài test nếu có lỗi. |
-| `malformed_messages` | **Custom Counter** | **`count == 0`** | Đảm bảo 100% khung tin định tuyến không bị hỏng cấu trúc. |
-| `server_cpu_usage` | System Metric | `< 15%` (ở mức tải thực nghiệm chuẩn) | Xác minh lợi thế đẩy toàn bộ gánh nặng mật mã về Client. |
-| `server_memory_delta` | System Metric | Ổn định sau ramp-down (chênh lệch `< 5%`) | Chứng minh không có rò rỉ bộ nhớ socket sau khi đóng kết nối. |
+| Chỉ số / Điểm quan sát | Giá trị thực đo | Ngưỡng mục tiêu | Trạng thái |
+| :--- | :---: | :---: | :---: |
+| **1. Attempted Connections (`k6 ws_sessions`)** | **`6.734`** | Step-ramp sạch | Đạt |
+| **2. Accepted Upgrades (`Server HTTP 101`)** | **`6.734` (`100%`)** | Không rớt handshake | Đạt |
+| **3. Peak Active Open Sockets (`Server`)** | **`5.002`** (sau test về **`0`**) | Đạt đỉnh 5.000 & đóng sạch | Đạt |
+| **`relayedCount` (`ws_msgs_sent`)** | **`1.357.253` gói E2EE** (`8.482,55 msg/s` TB cả phiên) | Xác thực Zod 100% | Đạt |
+| **`ws_connecting`** | `avg = 4.90 ms`, **`p(95) = 31.98 ms`** | `p(95) < 1000 ms` | **PASS** |
+| **`message_round_trip_time`** | **`avg = 4.76 ms`**, `med = 1.00 ms`, **`p(95) = 31 ms`**, **`p(99) = 62 ms`** | `avg < 18 ms`, `p95 < 250 ms`, `p99 < 500 ms` | **PASS** |
+| **`socket_errors` (Custom Counter)** | **`0`** | `count == 0` | **PASS** |
+| **`malformed_messages` (Custom Counter)** | **`0`** | `count == 0` | **PASS** |
+| **Bộ nhớ Server (`ws-relay-server`)** | `heapUsed = 42.20 MB`, `rss = 248.95 MB` | Ổn định, không rò rỉ | Đạt |

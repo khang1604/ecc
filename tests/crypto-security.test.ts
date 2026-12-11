@@ -33,6 +33,11 @@ import {
   simulateCiphertextTamper,
   simulateMitmKeySwap,
 } from '@/lib/crypto/safety-number';
+import {
+  generateMasterWrappingKey,
+  unwrapCurve25519Secrets,
+  wrapCurve25519Secrets,
+} from '@/lib/crypto/keystore';
 import type { DeviceKeyBundle, PeerPrekeyBundle } from '@/lib/crypto/types';
 import type { CipherSuiteId } from '@/lib/protocol/schemas';
 
@@ -285,5 +290,40 @@ describe('ECC E2EE Protocol Security & Correctness Suite', () => {
     expect(a).toHaveLength(12);
     expect(a.every((group) => /^\d{5}$/.test(group))).toBe(true);
     expect(a).toEqual(b);
+  });
+
+  it('Master Wrapping Key protects Curve25519 secrets with non-extractable AES-256-GCM and AAD binding', async () => {
+    const masterKey = await generateMasterWrappingKey();
+    expect(masterKey.extractable).toBe(false);
+    await expect(globalThis.crypto.subtle.exportKey('raw', masterKey)).rejects.toThrow();
+
+    const secrets = {
+      ikSignPrivB64: 'SECRET_IK_SIGN_PRIV_BASE64_TEST',
+      ikDhPrivB64: 'SECRET_IK_DH_PRIV_BASE64_TEST',
+      spkPrivB64: 'SECRET_SPK_PRIV_BASE64_TEST',
+      opkPrivById: { 1: 'SECRET_OPK_1_PRIV_BASE64_TEST' },
+    };
+    const wrapped = await wrapCurve25519Secrets(masterKey, 'user-alice-1', secrets);
+    const serialized = JSON.stringify(wrapped);
+    expect(serialized).not.toContain(secrets.ikSignPrivB64);
+    expect(serialized).not.toContain(secrets.ikDhPrivB64);
+    expect(serialized).not.toContain(secrets.spkPrivB64);
+    expect(serialized).not.toContain(secrets.opkPrivById[1]);
+
+    const unwrapped = await unwrapCurve25519Secrets(masterKey, 'user-alice-1', wrapped);
+    expect(unwrapped).toEqual(secrets);
+
+    await expect(
+      unwrapCurve25519Secrets(masterKey, 'user-bob-2', wrapped),
+    ).rejects.toThrow();
+
+    const tamperedBytes = new Uint8Array(fromBase64(wrapped.ciphertextB64));
+    tamperedBytes[0] ^= 0x01;
+    await expect(
+      unwrapCurve25519Secrets(masterKey, 'user-alice-1', {
+        ...wrapped,
+        ciphertextB64: toBase64(tamperedBytes),
+      }),
+    ).rejects.toThrow();
   });
 });

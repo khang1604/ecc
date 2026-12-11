@@ -1,15 +1,33 @@
+import {
+  generateMasterWrappingKey,
+  rebuildCurve25519Keys,
+  splitCurve25519Keys,
+  type StoredDeviceKeyRecord,
+  unwrapCurve25519Secrets,
+  wrapCurve25519Secrets,
+} from '@/lib/crypto/keystore-wrap';
 import type {
   DecryptedMessageItem,
   DeviceKeyBundle,
   TelemetryRecord,
 } from '@/lib/crypto/types';
 
+export {
+  generateMasterWrappingKey,
+  unwrapCurve25519Secrets,
+  wrapCurve25519Secrets,
+  type Curve25519SecretPayload,
+  type WrappedCurve25519Payload,
+} from '@/lib/crypto/keystore-wrap';
+
 const DB_NAME = 'ecc_e2ee_keystore_v1';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE_KEYS = 'device_keys';
 const STORE_PEERS = 'peer_identities';
 const STORE_MESSAGES = 'decrypted_messages';
 const STORE_TELEMETRY = 'telemetry_logs';
+const STORE_WRAPPING_KEYS = 'wrapping_keys';
+const MASTER_WRAPPING_KEY_ID = 'master_wrap_v1';
 
 export interface PinnedPeerIdentity {
   ownerUserId: string;
@@ -40,6 +58,9 @@ function openKeystoreDb(): Promise<IDBDatabase> {
       }
       if (!db.objectStoreNames.contains(STORE_TELEMETRY)) {
         db.createObjectStore(STORE_TELEMETRY, { keyPath: 'id' });
+      }
+      if (!db.objectStoreNames.contains(STORE_WRAPPING_KEYS)) {
+        db.createObjectStore(STORE_WRAPPING_KEYS, { keyPath: 'id' });
       }
     };
     req.onsuccess = () => resolve(req.result);
@@ -80,12 +101,68 @@ async function idbPut<T>(storeName: string, value: T): Promise<void> {
   });
 }
 
+let pendingMasterKeyPromise: Promise<CryptoKey> | null = null;
+
+async function getOrCreateMasterWrappingKey(): Promise<CryptoKey> {
+  if (pendingMasterKeyPromise) {
+    return pendingMasterKeyPromise;
+  }
+  pendingMasterKeyPromise = (async () => {
+    const existing = await idbGet<{ id: string; key: CryptoKey }>(
+      STORE_WRAPPING_KEYS,
+      MASTER_WRAPPING_KEY_ID,
+    );
+    if (existing?.key) {
+      return existing.key;
+    }
+    const created = await generateMasterWrappingKey();
+    await idbPut(STORE_WRAPPING_KEYS, { id: MASTER_WRAPPING_KEY_ID, key: created });
+    return created;
+  })().finally(() => {
+    pendingMasterKeyPromise = null;
+  });
+  return pendingMasterKeyPromise;
+}
+
 export async function saveDeviceKeys(bundle: DeviceKeyBundle): Promise<void> {
-  await idbPut(STORE_KEYS, bundle);
+  if (typeof indexedDB === 'undefined') {
+    return;
+  }
+  const wrappingKey = await getOrCreateMasterWrappingKey();
+  const { curve25519Public, secrets } = splitCurve25519Keys(bundle.curve25519);
+  const wrappedCurve25519 = await wrapCurve25519Secrets(wrappingKey, bundle.userId, secrets);
+  const record: StoredDeviceKeyRecord = {
+    userId: bundle.userId,
+    username: bundle.username,
+    keyVersion: bundle.keyVersion,
+    p256: bundle.p256,
+    curve25519Public,
+    wrappedCurve25519,
+  };
+  await idbPut(STORE_KEYS, record);
 }
 
 export async function loadDeviceKeys(userId: string): Promise<DeviceKeyBundle | null> {
-  return idbGet<DeviceKeyBundle>(STORE_KEYS, userId);
+  const raw = await idbGet<StoredDeviceKeyRecord | DeviceKeyBundle>(STORE_KEYS, userId);
+  if (!raw) {
+    return null;
+  }
+  if ('wrappedCurve25519' in raw && raw.wrappedCurve25519) {
+    const wrappingKey = await getOrCreateMasterWrappingKey();
+    const secrets = await unwrapCurve25519Secrets(wrappingKey, raw.userId, raw.wrappedCurve25519);
+    return {
+      userId: raw.userId,
+      username: raw.username,
+      keyVersion: raw.keyVersion,
+      p256: raw.p256,
+      curve25519: rebuildCurve25519Keys(raw.curve25519Public, secrets),
+    };
+  }
+  if ('curve25519' in raw && raw.curve25519) {
+    await saveDeviceKeys(raw);
+    return raw;
+  }
+  return null;
 }
 
 export async function deleteConsumedOpkLocal(

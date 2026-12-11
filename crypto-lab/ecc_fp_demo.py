@@ -118,12 +118,17 @@ def toy_ecdsa_verify(
 
 
 def run_demo() -> None:
-    """Runs F_17 and F_97 mathematical demonstrations."""
+    """Runs F_17 (matching Doc 2 hand-worked vectors) and F_97 mathematical demonstrations."""
     curve_f17 = ToyCurve("E(F_17): y^2 = x^3 + 2x + 2", p=17, a=2, b=2, g=(5, 1), n=19)
     curve_f97 = ToyCurve("E(F_97): y^2 = x^3 + 2x + 3", p=97, a=2, b=3, g=(3, 6), n=5)
 
+    p2, _ = scalar_mult_trace(curve_f17, 2, curve_f17.g)
+    p3, _ = scalar_mult_trace(curve_f17, 3, curve_f17.g)
+    p19, _ = scalar_mult_trace(curve_f17, 19, curve_f17.g)
+    assert p2 == (6, 3) and p3 == (10, 6) and p19 is None
+
     for curve, priv_a, priv_b, k_demo in [
-        (curve_f17, 7, 11, 5),
+        (curve_f17, 5, 7, 6),
         (curve_f97, 2, 3, 4),
     ]:
         print(f"=== {curve.name} | G={curve.g}, n={curve.n} ===")
@@ -134,10 +139,14 @@ def run_demo() -> None:
         shared_ba, _ = scalar_mult_trace(curve, priv_b, pub_a)
         assert shared_ab == shared_ba and is_on_curve(curve, shared_ab)
 
+        if curve.p == 17:
+            assert pub_a == (9, 16) and pub_b == (0, 6) and shared_ab == (10, 11)
+            print(f"Checkpoints: 2*G={p2}, 3*G={p3}, 19*G={p19} (Point at Infinity O)")
+
         print("Double-and-Add trace for d_A * G:")
         for line in steps_a:
             print(f"  {line}")
-        print(f"Q_A = {pub_a}, Q_B = {pub_b}, ECDH Shared = {shared_ab}")
+        print(f"d_A={priv_a}, Q_A={pub_a}, d_B={priv_b}, Q_B={pub_b}, ECDH Shared={shared_ab}")
 
         sample_msg = b"ECC E2EE Thesis Math Demo"
         sig = toy_ecdsa_sign(curve, priv_a, sample_msg, nonce_k=k_demo)

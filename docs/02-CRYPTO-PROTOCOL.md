@@ -10,7 +10,7 @@ Hệ thống hỗ trợ 2 bộ chuẩn 256-bit (tương đương mức an toàn 
 
 | Mã Suite (`cipher_suite`) | Trao đổi khóa (Key Agreement) | Chữ ký số (Signature) | Dẫn xuất khóa (KDF) | Mã hóa xác thực (AEAD) | Mục đích sử dụng |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **`ECC-25519-CHACHA-v1`** *(Mặc định)* | **X25519** (Curve25519, RFC 7748) | **Ed25519** (EdDSA, RFC 8032) | HKDF-SHA256 (RFC 5869) | **ChaCha20-Poly1305** (RFC 8439) hoặc **XChaCha20-Poly1305** (192-bit Nonce) | Hiệu năng cao hơn 3x–4x, constant-time tự nhiên, kháng Timing Attack & Invalid Curve Attack. |
+| **`ECC-25519-CHACHA-v1`** *(Mặc định)* | **X25519** (Curve25519, RFC 7748) | **Ed25519** (EdDSA, RFC 8032) | HKDF-SHA256 (RFC 5869) | **ChaCha20-Poly1305** (RFC 8439, 96-bit Nonce, 128-bit Tag) | Hiệu năng phần mềm ổn định, constant-time tự nhiên, kháng Timing Attack & Invalid Curve Attack *(XChaCha20-Poly1305 192-bit giữ cho Phase 2)*. |
 | **`ECC-P256-AESGCM-v1`** *(Đối chiếu FIPS/NIST)* | ECDH trên **NIST P-256** (`secp256r1`) | **ECDSA P-256** + SHA-256 + **RFC 6979** (Deterministic Nonce) | HKDF-SHA256 (RFC 5869) | **AES-256-GCM** (96-bit IV, 128-bit Tag) | Tương thích chuẩn TLS/X.509/Web Crypto API gốc, đối chiếu chuẩn FIPS/NIST. |
 
 ---
@@ -50,41 +50,35 @@ Mỗi người dùng sở hữu hệ thống khóa phân tách rõ vai trò (**t
 
 | Loại khóa | Thuật toán | Vòng đời | Nơi lưu Private Key | Công khai trên Server |
 | :--- | :--- | :--- | :--- | :--- |
-| **Identity Key (`IK`)** | Ed25519 & ECDSA P-256 | Dài hạn (theo thiết bị/tài khoản, tái tạo khi reset trên máy mới) | Client Keystore (`extractable: false` cho P-256) | Có (`ik_25519_pub`, `ik_p256_pub`) |
-| **Signed Prekey (`SPK`)** | X25519 & ECDH P-256 | Trung hạn (xoay định kỳ 7–30 ngày, mỗi suite 1 khóa hoạt động) | Client Keystore | Có (`spk_pub` + `spk_sig` ký bởi `IK`) |
-| **One-Time Prekeys (`OPK_i`)** | X25519 & ECDH P-256 | Dùng 1 lần duy nhất cho phiên khởi tạo offline | Client Keystore (xóa ngay sau khi giải mã tin đầu tiên) | Có (Server tiêu thụ nguyên tử khi cấp phát cho người gửi) |
-| **Ephemeral Key (`EK`)** | X25519 hoặc ECDH P-256 | Tạm thời theo phiên / tin nhắn (đảm bảo Forward Secrecy) | RAM tại Client (hủy ngay sau dẫn xuất khóa) | Chỉ gửi phần public (`ephemeral_pubkey`) trong gói tin |
+| **Identity Key (`IK_sign` & `IK_dh` tách biệt)** | Ed25519/X25519 & ECDSA/ECDH P-256 | Dài hạn (theo thiết bị, tái tạo khi reset trên máy mới) | `IndexedDB`: P-256 `CryptoKey (extractable: false)`; Curve25519 bọc bởi **Master Wrapping Key (`AES-256-GCM extractable: false`)** | Có 4 khóa công khai (`ik_25519_sign_pub`, `ik_25519_dh_pub`, `ik_p256_sign_pub`, `ik_p256_dh_pub`) |
+| **Signed Prekey (`SPK`)** | X25519 & ECDH P-256 | Trung hạn (mỗi suite 1 khóa hoạt động trên bảng `signed_prekeys`) | `IndexedDB` (P-256 `extractable: false`; Curve25519 bọc bởi Master Key) | Có (`spk_id`, `spk_pub`, `spk_sig` ký bởi `IK_sign`) |
+| **One-Time Prekeys (`OPK_i`)** | X25519 & ECDH P-256 | Khởi tạo **25 khóa/suite**; tự động nạp bù **20 khóa** khi còn `< 5`; xóa vĩnh viễn sau khi giải mã tin dùng tới nó | `IndexedDB` (đã bọc bảo vệ, xóa cục bộ qua `deleteConsumedOpkLocal`) | Có (`one_time_prekeys`, Server tiêu thụ nguyên tử `FOR UPDATE SKIP LOCKED`) |
+| **Ephemeral Key (`EK`)** | X25519 hoặc ECDH P-256 | Tạm thời cho từng tin nhắn (đảm bảo Forward Secrecy) | RAM tại Client (`fill(0)` / hủy ngay sau dẫn xuất khóa) | Chỉ gửi phần public (`ephPub`) trong gói tin |
 
 ### Đo lường thời gian thực thi phía Client (Telemetry cho Báo cáo)
 Mỗi lượt gửi/nhận tin nhắn trên trình duyệt ghi lại chính xác thời gian (`performance.now()`, đơn vị `ms`) của từng pha: `ecdhMs` (PKV/Clamping + nhân vô hướng + HKDF), `encryptMs`/`decryptMs` (AEAD + AAD), và `signMs`/`verifyMs` (ký/xác minh), chỉ lưu cục bộ ở Client để hiển thị trong Ngăn ổ khóa và xuất CSV/JSON báo cáo.
 
 ### 3.1. Xác thực Prekey Bundle & Tính Shared Secret (Chống MITM)
-Khi **Alice** bắt đầu gửi tin cho **Bob** (dù Bob Online hay Offline):
-1. Alice tải `PrekeyBundle(Bob) = { ik_pub_B, spk_id, spk_pub_B, spk_sig_B, opk_id?, opk_pub_B? }` từ Server.
-2. **Bước xác thực chống MITM:** Alice xác minh chữ ký `spk_sig_B` trên dữ liệu chuẩn hóa `("ECC-CHAT-SPK-v1" || bob_id || spk_id || spk_pub_B)` bằng `ik_pub_B`. Nếu sai chữ ký → **từ chối và cảnh báo MITM**.
-3. Alice kiểm tra PKV trên `spk_pub_B` (và `opk_pub_B` nếu có).
-4. Alice sinh cặp khóa tạm thời `EK_A = (ek_priv_A, ek_pub_A)`.
-5. Alice tính bí mật chung:
-   - Nếu có `opk_pub_B` (chế độ tăng cường Forward Secrecy ngay gói đầu):
-     $$DH_1 = \text{ECDH}(ek_{priv, A}, spk_{pub, B}), \quad DH_2 = \text{ECDH}(ek_{priv, A}, opk_{pub, B})$$
-     $$\text{IKM} = DH_1 \parallel DH_2$$
-   - Nếu hết `OPK` (fallback an toàn):
-     $$\text{IKM} = \text{ECDH}(ek_{priv, A}, spk_{pub, B})$$
-   *(Mọi tọa độ $x_S$ được chuẩn hóa độ dài cố định 32 bytes big-endian cho P-256 hoặc little-endian 32 bytes cho X25519).*
+Khi **Alice** gửi tin cho **Bob** (dù Bob Online hay Offline):
+1. Alice tải `PeerPrekeyBundle(Bob) = { userId, username, cipherSuite, keyVersion, ikSignPub, ikDhPub, spkId, spkPub, spkSig, opk? }` từ Server.
+2. **Bước xác thực chống MITM (`verifyPeerPrekeyBundle`):** Alice tái tạo thông điệp nối có tiền tố độ dài 4-byte (`encodeLengthPrefixedParts`) gồm `["ECC-CHAT-SPK-v1", username.toLowerCase(), cipherSuite, String(spkId), spkPub]` và xác minh `spkSig` bằng `ikSignPub` của Bob. Nếu sai chữ ký → **từ chối (`ERR_MITM_PREKEY_SIGNATURE`)**.
+3. Alice kiểm tra PKV (`validateP256PublicKeyBytes`) với P-256 hoặc kiểm tra độ dài chuẩn 32-byte (và clamping + chặn all-zero khi tính) với Curve25519 cho cả `ikDhPub`, `spkPub`, `opk.pubKey`.
+4. Alice sinh cặp khóa tạm thời `EK_A = (ek_priv_A, ephPub)`.
+5. Alice tính bí mật chung kết hợp xác thực định danh + Forward Secrecy (Dual/Triple DH):
+   - Tính $DH_{\text{IK}} = \text{ECDH}(IK_{dh,priv,A}, IK_{dh,pub,B})$ và $DH_{\text{SPK}} = \text{ECDH}(ek_{priv,A}, SPK_{pub,B})$.
+   - Nếu có `opk` trên Server:
+     $$DH_{\text{OPK}} = \text{ECDH}(ek_{priv,A}, OPK_{pub,B}), \quad \text{IKM} = DH_{\text{IK}} \parallel DH_{\text{SPK}} \parallel DH_{\text{OPK}}$$
+   - Nếu kho `OPK` tạm cạn (`opk: null` — fallback an toàn):
+     $$\text{IKM} = DH_{\text{IK}} \parallel DH_{\text{SPK}}$$
+   *(Mọi mảng byte tạm thời `ek_priv_A`, `DH_*`, `IKM`, `encKey` đều được xóa sạch bộ nhớ bằng `.fill(0)` ngay sau khi dùng xong).*
 
 ### 3.2. Dẫn Xuất Khóa Phiên Bằng HKDF-SHA256 (RFC 5869)
-Tuyệt đối không dùng trực tiếp tọa độ $x_S$ làm khóa AES/ChaCha20. Phải đưa qua **HKDF-SHA256**:
+Tuyệt đối không dùng trực tiếp tọa độ $x_S$ làm khóa mã hóa. Client đưa `IKM` qua **HKDF-SHA256 (`@noble/hashes/hkdf`)**:
 
-- **Extract:**
-  $$\text{PRK} = \text{HMAC-SHA256}(\text{salt}, \text{IKM})$$
-  Trong đó `salt` = 32 bytes ngẫu nhiên gửi kèm (`kdf_salt`) hoặc `SHA-256("ECC-E2EE-CHAT-SALT-v1" || sorted(sender_id, recipient_id))`.
-- **Expand:**
-  $$\text{OKM} = \text{HKDF-Expand}(\text{PRK}, \text{info}, L = 64\text{ bytes})$$
-  - `info` (Domain Separation Context):
-    `"ECC-E2EE-CHAT-v1|" || cipher_suite || "|" || sender_id || "|" || recipient_id || "|" || session_id`
-  - Chia `OKM` thành:
-    - `K_enc` (bytes `0..31`, 256-bit): Khóa mã hóa AEAD cho tin nhắn.
-    - `K_chain` (bytes `32..63`, 256-bit): Khóa chuỗi để xoay vòng (Symmetric Ratchet / Key Rotation) cho các tin nhắn tiếp theo trong phiên, bảo vệ trước giới hạn $2^{32}$ nonce của AES-GCM.
+- **Extract & Expand (`deriveMessageEncryptionKey`):**
+  $$\text{PRK} = \text{HMAC-SHA256}(\text{salt} = \mathbf{0}^{32}, \text{IKM})$$
+  $$K_{enc} = \text{HKDF-Expand}\Big(\text{PRK}, \text{info} = \text{"ECC-E2EE-CHAT-MSG-v1|"} \parallel \text{suite} \parallel \text{"|"} \parallel \text{msgId}, L = 32\text{ bytes}\Big)$$
+  Mỗi tin nhắn mang một `msgId` (UUIDv4) và `EK_A` hoàn toàn mới nên sinh ra khóa `K_enc` (256-bit) duy nhất cho đúng tin nhắn đó. *(Cơ chế Symmetric Chain Key `K_chain` / Double Ratchet giữ cho nâng cấp Phase 2).*
 
 ---
 
@@ -92,63 +86,62 @@ Tuyệt đối không dùng trực tiếp tọa độ $x_S$ làm khóa AES/ChaCh
 
 ### 4.1. Quy tắc AEAD (Encrypt-with-AAD)
 - **AES-256-GCM (NIST SP 800-38D):**
-  - Khóa: 256-bit (`K_enc`).
-  - IV / Nonce: **96-bit (12 bytes)** duy nhất tuyệt đối cho mỗi tin nhắn dưới cùng một `K_enc`.
+  - Khóa: 256-bit (`K_enc` riêng từng tin nhắn).
+  - IV / Nonce: **96-bit (12 bytes)** sinh ngẫu nhiên từ CSPRNG cho mỗi tin nhắn dưới khóa `K_enc` duy nhất.
   - Auth Tag: **128-bit (16 bytes)**.
-  - Giới hạn an toàn: Bắt buộc xoay khóa phiên (re-key) sau tối đa **10.000 tin nhắn** hoặc **24 giờ** (thấp hơn rất nhiều so với ngưỡng nghịch lý ngày sinh $2^{32}$).
-- **ChaCha20-Poly1305 (RFC 8439) / XChaCha20-Poly1305:**
-  - Khóa: 256-bit; Auth Tag: 128-bit; Nonce: 96-bit (ChaCha20) hoặc **192-bit / 24 bytes** (XChaCha20 — sinh ngẫu nhiên an toàn không lo đụng độ).
-  - Bắt buộc ưu tiên trên thiết bị thiếu tăng tốc phần cứng AES-NI / ARMv8 Crypto Extensions để tránh **Cache-Timing Attack**.
-- **Ràng buộc dữ liệu liên kết (AAD — Associated Authenticated Data):**
-  Mọi phép mã hóa AEAD **bắt buộc** truyền chuỗi `AAD` chuẩn hóa:
-  $$\text{AAD} = \text{CanonicalBytes}(\text{version}, \text{cipher\_suite}, \text{message\_id}, \text{sender\_id}, \text{recipient\_id}, \text{timestamp}, \text{ephemeral\_pubkey}, \text{prekey\_id})$$
-  *Ý nghĩa:* Nếu kẻ tấn công hoặc Server cố sửa `sender_id`, `recipient_id` hoặc tráo đổi `ephemeral_pubkey` trên gói tin hợp lệ của người khác, kiểm tra `auth_tag` sẽ lập tức thất bại.
+  - Giới hạn an toàn: Theo NIST SP 800-38D §8.3, một khóa duy nhất không dùng quá $2^{32}$ lần gọi với IV ngẫu nhiên; thiết kế hiện tại cấp khóa `K_enc` riêng cho mỗi tin nhắn nên không bao giờ tái sử dụng cặp `(K_enc, iv)`.
+- **ChaCha20-Poly1305 (RFC 8439):**
+  - Khóa: 256-bit (`K_enc`); Nonce: **96-bit (12 bytes)** ngẫu nhiên; Auth Tag: **128-bit (16 bytes)**.
+  - Thực thi hằng thời gian (ARX constant-time), tránh rò rỉ cache-timing trên thiết bị không có AES-NI / ARMv8 Crypto Extensions. *(Biến thể XChaCha20-Poly1305 192-bit Nonce dành cho Phase 2).*
+- **Ràng buộc dữ liệu liên kết (AAD — Binary Length-Prefixed Canonical Encoding):**
+  Mọi phép mã hóa AEAD **bắt buộc** truyền chuỗi byte `AAD` chuẩn hóa bởi `buildCanonicalAadBytes` (ghép tiền tố độ dài 4-byte big-endian chống nhập nhằng ranh giới trường):
+  $$\text{AAD} = \text{LengthPrefixed}(\text{"ECC-CHAT-AAD-v1"}, v, \text{suite}, \text{msgId}, \text{senderId}, \text{recipientId}, \text{ephPub}, \text{spkId}, \text{opkId} \lor \text{"none"})$$
+  *Ý nghĩa:* Nếu kẻ tấn công hoặc Server cố sửa `senderId`, `recipientId`, `msgId` hoặc tráo đổi `ephPub` trên gói tin hợp lệ của người khác, kiểm tra `authTag` và chữ ký số sẽ lập tức thất bại.
 
 ### 4.2. Quy tắc Ký Số (Encrypt-then-Sign)
-Sau khi có `(ciphertext, auth_tag)`, Client gửi sử dụng **Identity Private Key (`IK_A`)** để ký lên bản băm của toàn bộ bao gói chuẩn hóa:
-$$\text{SigningInput} = \text{"ECC-E2EE-MSG-SIG-v1"} \parallel \text{SHA-256}(\text{AAD} \parallel \text{iv} \parallel \text{ciphertext} \parallel \text{auth\_tag})$$
+Sau khi có `(iv, ciphertext, authTag)`, Client gửi dùng khóa ký định danh (`IK_sign_A`) để ký lên chuỗi byte chuẩn hóa có tiền tố độ dài 4-byte (`buildEnvelopeSignatureInput`):
+$$\text{SigningInput} = \text{LengthPrefixed}(\text{"ECC-CHAT-ENV-SIG-v1"}, \text{AAD}, \text{iv}, \text{ciphertext}, \text{authTag})$$
 
 - **Với ECDSA P-256:**
-  - **Bắt buộc sử dụng RFC 6979** (HMAC-DRBG với SHA-256) khi triển khai trên backend/Python/native; trên trình duyệt Web Crypto API sử dụng CSPRNG của OS (`crypto.subtle.sign`) kết hợp kiểm thử đối chứng RFC 6979 trong `crypto-lab/`.
-  - Chuẩn hóa **Low-S** ($s \le n/2$) để tránh tính dễ uốn chữ ký (Signature Malleability).
+  - Trên trình duyệt Web Crypto API sử dụng CSPRNG của OS (`crypto.subtle.sign`) và chuẩn hóa **Low-S** ($s \le n/2$) chống malleability; trên Python Lab kiểm thử đối chứng RFC 6979 (`crypto-lab/ecdsa_nonce_reuse_poc.py`).
   - Không bao giờ dùng hàm băm có độ dài bit nhỏ hơn bậc đường cong $n$ (bài học từ lỗ hổng **PuTTY CVE-2024-31497** trên P-521 dùng SHA-512 gây lệch 9 bit MSB và bị bẻ khóa qua HNP chỉ với 58–60 chữ ký).
 - **Với Ed25519 (RFC 8032):**
-  - Tự động sinh nonce tất định $r = \text{SHA-512}(h_{32..63} \parallel m)$ và áp dụng quy luật cộng điểm hoàn chỉnh.
-  - **Phòng thủ Double Public Key Oracle (`arXiv:2308.15009`):** API ký chỉ nhận đối tượng `KeyPair` khép kín (hoặc tự tái dẫn xuất `pub_key` từ `priv_key`); **cấm** nhận tham số `pub_key` rời từ bên ngoài trong hàm ký.
+  - Tự động sinh nonce tất định $r = \text{SHA-512}(h_{32..63} \parallel m)$ và áp dụng quy luật cộng điểm hoàn chỉnh, xác minh chặt với `{ zip215: false }`.
+  - **Phòng thủ Double Public Key Oracle (`arXiv:2308.15009`):** Hàm `signWithEd25519KeyPair(keyPair, message)` nhận đối tượng `Ed25519KeyPair` khép kín và tự tái dẫn xuất `ed25519.getPublicKey(privateKey)` đối chiếu hằng thời gian với `keyPair.publicKey` trước khi ký; **cấm** nhận tham số `pubKey` rời từ bên ngoài.
 
 ---
 
-## 5. Đặc Tả Cấu Trúc Gói Tin E2EE (Wire Format)
+## 5. Đặc Tả Cấu Trúc Gói Tin E2EE (Wire Format — 15 Trường Thực Tế `e2eeEnvelopeSchema`)
 
-Cấu trúc JSON dưới đây kế thừa 100% các trường cốt lõi trong **Báo cáo §4.1** (`sender_id`, `recipient_id`, `ephemeral_pubkey`, `iv`, `ciphertext`, `auth_tag`, `signature`) và bổ sung các trường siêu dữ liệu tối thiểu phục vụ phiên bản hóa, giải mã Offline Prekey và chống tấn công phát lại (Replay Attack):
+Cấu trúc JSON chuẩn kiểm tra bằng Zod tại `src/lib/protocol/schemas.ts` (giới hạn kích thước khung `MAX_ENVELOPE_BYTES = 65_536` bytes):
 
 ```json
 {
-  "version": "1.0",
-  "cipher_suite": "ECC-25519-CHACHA-v1",
-  "message_id": "019ab34c-7d1e-7a20-9f11-4f9e2b118a01",
-  "timestamp": "2026-11-30T08:30:00.123Z",
-  "sender_id": "alice_uuid_01",
-  "recipient_id": "bob_uuid_02",
-  "prekey_ref": {
-    "spk_id": 12,
-    "opk_id": 47
-  },
-  "ephemeral_pubkey": "BASE64_ECDH_OR_X25519_PUBLIC_KEY",
-  "iv": "BASE64_96BIT_OR_192BIT_NONCE",
+  "v": 1,
+  "suite": "ECC-25519-CHACHA-v1",
+  "msgId": "019ab34c-7d1e-4a20-9f11-4f9e2b118a01",
+  "senderId": "11111111-1111-4111-8111-111111111111",
+  "recipientId": "22222222-2222-4222-8222-222222222222",
+  "senderIkSignPub": "BASE64_ED25519_OR_P256_ECDSA_PUBLIC_KEY",
+  "senderIkDhPub": "BASE64_X25519_OR_P256_ECDH_PUBLIC_KEY",
+  "ephPub": "BASE64_EPHEMERAL_PUBLIC_KEY",
+  "spkId": 1,
+  "opkId": 1,
+  "iv": "BASE64_96BIT_IV_NONCE",
   "ciphertext": "BASE64_ENCRYPTED_PAYLOAD",
-  "auth_tag": "BASE64_128BIT_AEAD_TAG",
-  "signature": "BASE64_ECDSA_OR_ED25519_SIGNATURE"
+  "authTag": "BASE64_128BIT_AEAD_TAG",
+  "sig": "BASE64_ED25519_OR_ECDSA_LOW_S_SIGNATURE",
+  "sentAt": "2026-12-11T08:30:00.123Z"
 }
 ```
 
 ### Quy trình xử lý tại Client Nhận (Thứ tự bắt buộc — Fail-Closed)
-1. **Kiểm tra cấu trúc & chống Replay:** Xác nhận schema hợp lệ, kiểm tra `message_id` chưa từng xuất hiện trong tập `seen_message_ids`, và kiểm tra cửa sổ thời gian `timestamp` hợp lệ.
-2. **Xác minh chữ ký số trước khi giải mã (Verify-before-Decrypt):** Lấy `ik_pub` của `sender_id` → tái tạo `SigningInput` → xác minh `signature`. Nếu sai → **hủy gói tin ngay, ghi cảnh báo bảo mật, không tiến hành ECDH/giải mã**.
-3. **Xác thực khóa tạm thời:** Thực hiện PKV (P-256) hoặc kiểm tra X25519 (không toàn 0) với `ephemeral_pubkey`.
-4. **Dẫn xuất khóa phiên:** Tra cứu khóa bí mật tương ứng `prekey_ref` (`spk_id`, `opk_id`) trong Client Keystore → tính ECDH/X25519 → `HKDF-SHA256` ra `K_enc`.
-5. **Giải mã AEAD:** Giải mã `ciphertext` với `K_enc`, `iv`, `auth_tag` và `AAD`. Nếu xác thực `auth_tag` thất bại → **hủy gói tin, cảnh báo Tampering**.
-6. **Hủy khóa dùng một lần:** Nếu tin nhắn dùng `opk_id`, lập tức xóa vĩnh viễn private key của `opk_id` khỏi Keystore cục bộ để đảm bảo Forward Secrecy.
+1. **Kiểm tra định danh & ghim khóa:** Xác nhận `envelope.recipientId === recipientKeys.userId` và đối chiếu `envelope.senderIkSignPub` với khóa đã ghim (`PinnedPeerIdentity`) nếu có.
+2. **Chống phát lại (`ReplayGuard`):** Kiểm tra `msgId` chưa từng xuất hiện trong tập `seen` tối đa `5.000` phần tử (`ERR_REPLAY_DETECTED`).
+3. **Xác minh chữ ký số trước khi giải mã (Verify-before-Decrypt):** Tái tạo `AAD` và `SigningInput` → xác minh `sig` bằng `senderIkSignPub`. Nếu sai → **hủy gói tin ngay (`ERR_SIGNATURE_VERIFICATION_FAILED`), không tiến hành ECDH/giải mã**.
+4. **Xác thực khóa tạm thời & Dẫn xuất khóa phiên:** Tra cứu khóa riêng `SPK` / `OPK` (nếu `opkId !== null`) → thực hiện PKV / kiểm tra X25519 all-zero → tính Dual/Triple DH → `HKDF-SHA256` ra `K_enc`.
+5. **Giải mã AEAD:** Giải mã `ciphertext` với `K_enc`, `iv`, `authTag` và `AAD`. Nếu xác thực `authTag` thất bại → **hủy gói tin (`ERR_AEAD_AUTH_FAILED`)**.
+6. **Hủy khóa dùng một lần:** Nếu tin nhắn dùng `opkId`, lập tức xóa khóa riêng của `opkId` khỏi Keystore cục bộ (`deleteConsumedOpkLocal`) và lưu bản mã hóa cập nhật.
 
 ---
 

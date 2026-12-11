@@ -1,0 +1,69 @@
+{
+  "generated_at_utc": "2026-12-11T11:42:06Z",
+  "environment": {
+    "os": "Windows 11 AMD64",
+    "cpu": "AMD Ryzen 5 5500",
+    "ram_gb": 15.8,
+    "node": "v24.15.0",
+    "k6": "v2.4.0 (windows/amd64)"
+  },
+  "profile_a_local_5k": {
+    "script": "loadtest/profile-a-local-5k.js",
+    "target": "src/bench/ws-relay-server.ts (local Node.js ws relay + full 15-field Zod validation)",
+    "stages": "20s->1000, 20s->2500, 30s->5000, 45s->5000, 15s->0",
+    "thresholds_passed": true,
+    "three_connection_observation_points": {
+      "attempted_connections_k6_ws_sessions": 6734,
+      "accepted_upgrades_server_http_101": 6734,
+      "peak_active_open_sockets_server": 5002,
+      "post_test_open_sockets_server": 0
+    },
+    "vus_max": 5000,
+    "messages_relayed": 1357253,
+    "overall_throughput_msg_per_sec": 8482.55,
+    "theoretical_steady_5k_cadence_msg_per_sec": 12500,
+    "socket_errors": 0,
+    "malformed_messages": 0,
+    "ws_connecting_ms": {
+      "avg": 4.90,
+      "med": 0.89,
+      "p90": 10.69,
+      "p95": 31.98,
+      "max": 89.91
+    },
+    "message_round_trip_time_ms": {
+      "avg": 4.76,
+      "med": 1.00,
+      "p90": 15.00,
+      "p95": 31.00,
+      "p99": 62.00,
+      "max": 88.00
+    },
+    "server_memory": {
+      "rss_mb": 248.95,
+      "heap_used_mb": 42.20
+    },
+    "data_sent_bytes": 891974128,
+    "data_received_bytes": 86375413
+  },
+  "smoke_vercel_production": {
+    "script": "loadtest/smoke-vercel.js",
+    "target": "https://ecc-rose.vercel.app/api/v1/health (Vercel Fluid Compute iad1 + Neon Postgres SELECT 1)",
+    "stages": "10s->15, 20s->30, 10s->0",
+    "vus_max": 30,
+    "http_reqs": 424,
+    "checks_passed": 848,
+    "checks_failed": 0,
+    "http_req_failed_rate": 0.0,
+    "socket_errors": 0,
+    "http_req_duration_ms": {
+      "min": 471.37,
+      "med": 498.13,
+      "avg": 626.65,
+      "p90": 543.73,
+      "p95": 1731.22,
+      "max": 3987.41
+    },
+    "note": "http_req_failed=0.00% and socket_errors=0; p(95)=1731.22ms crossed p(95)<1500ms threshold due to cross-region TLS+Neon cold-start tail latency from Vietnam to US East (iad1)."
+  }
+}
