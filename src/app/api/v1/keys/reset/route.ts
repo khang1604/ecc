@@ -33,7 +33,14 @@ export async function POST(req: NextRequest) {
     const keyVersion = await resetUserDeviceKeys(auth.userId, parsed.data.bundles);
     writeAuditLog({ eventType: 'KEY_RESET', userId: auth.userId, clientIp, status: 'ok' });
     return jsendSuccess({ keyVersion }, 'Device keys rotated');
-  } catch {
+  } catch (err: unknown) {
+    writeAuditLog({
+      eventType: 'INTERNAL_ERROR',
+      userId: auth.userId,
+      clientIp,
+      status: 'error',
+      detail: err instanceof Error ? err.message.slice(0, 180) : 'key reset failed',
+    });
     return jsendError('INTERNAL_ERROR', 'Failed resetting device keys', 500);
   }
 }

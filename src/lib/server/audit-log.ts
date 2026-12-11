@@ -8,7 +8,9 @@ export type AuditEventType =
   | 'OPK_REFILL'
   | 'OPK_DEPLETED'
   | 'BOLA_FORBIDDEN'
-  | 'MESSAGE_RELAYED';
+  | 'MESSAGE_RELAYED'
+  | 'INTERNAL_ERROR'
+  | 'HEALTH_CHECK_FAILED';
 
 export interface AuditLogEntry {
   eventType: AuditEventType;

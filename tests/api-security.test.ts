@@ -24,6 +24,20 @@ function createMockDb(): {
 
   const executor: DbExecutor = {
     async query<T extends Record<string, unknown>>(sqlText: string, params: unknown[] = []): Promise<T[]> {
+      // Enforce PostgreSQL extended query invariant: placeholders $1..$N must be contiguous and match params.length
+      const usedIndices = new Set<number>();
+      for (const match of sqlText.matchAll(/\$(\d+)/g)) {
+        usedIndices.add(Number(match[1]));
+      }
+      if (usedIndices.size !== params.length) {
+        throw new Error(`SQL placeholder count mismatch: used=${usedIndices.size}, params=${params.length}`);
+      }
+      for (let idx = 1; idx <= params.length; idx += 1) {
+        if (!usedIndices.has(idx)) {
+          throw new Error(`Missing contiguous SQL placeholder $${idx}`);
+        }
+      }
+
       if (sqlText.includes('INSERT INTO rate_limits')) {
         const key = String(params[0]);
         const next = (rateHits.get(key) ?? 0) + 1;

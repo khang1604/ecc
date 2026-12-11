@@ -50,7 +50,14 @@ export async function POST(req: NextRequest) {
     attachSessionCookie(response, token);
     writeAuditLog({ eventType: 'AUTH_LOGIN_SUCCESS', userId: user.id, clientIp, status: 'ok' });
     return response;
-  } catch {
+  } catch (err: unknown) {
+    writeAuditLog({
+      eventType: 'INTERNAL_ERROR',
+      userId: null,
+      clientIp,
+      status: 'error',
+      detail: err instanceof Error ? err.message.slice(0, 180) : 'login failed',
+    });
     return jsendError('INTERNAL_ERROR', 'Authentication failed', 500);
   }
 }

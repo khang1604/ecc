@@ -53,7 +53,14 @@ export async function POST(req: NextRequest) {
     const saved = await insertEncryptedMessage(parsed.data);
     writeAuditLog({ eventType: 'MESSAGE_RELAYED', userId: auth.userId, clientIp, status: 'ok', detail: saved.id });
     return jsendSuccess(saved, 'Encrypted envelope stored', 201);
-  } catch {
+  } catch (err: unknown) {
+    writeAuditLog({
+      eventType: 'INTERNAL_ERROR',
+      userId: auth.userId,
+      clientIp,
+      status: 'error',
+      detail: err instanceof Error ? err.message.slice(0, 180) : 'message relay failed',
+    });
     return jsendError('INTERNAL_ERROR', 'Failed relaying encrypted message', 500);
   }
 }
@@ -83,7 +90,14 @@ export async function GET(req: NextRequest) {
       limit,
     });
     return jsendSuccess({ messages }, 'Encrypted messages retrieved');
-  } catch {
+  } catch (err: unknown) {
+    writeAuditLog({
+      eventType: 'INTERNAL_ERROR',
+      userId: auth.userId,
+      clientIp: getClientIp(req),
+      status: 'error',
+      detail: err instanceof Error ? err.message.slice(0, 180) : 'message fetch failed',
+    });
     return jsendError('INTERNAL_ERROR', 'Failed fetching messages', 500);
   }
 }

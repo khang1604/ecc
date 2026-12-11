@@ -55,7 +55,14 @@ export async function POST(req: NextRequest) {
     attachSessionCookie(response, token);
     writeAuditLog({ eventType: 'AUTH_REGISTER_SUCCESS', userId: created.id, clientIp, status: 'ok' });
     return response;
-  } catch {
+  } catch (err: unknown) {
+    writeAuditLog({
+      eventType: 'INTERNAL_ERROR',
+      userId: null,
+      clientIp,
+      status: 'error',
+      detail: err instanceof Error ? err.message.slice(0, 180) : 'register failed',
+    });
     return jsendError('INTERNAL_ERROR', 'Registration failed', 500);
   }
 }

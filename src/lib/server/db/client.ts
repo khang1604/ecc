@@ -88,9 +88,9 @@ export function getSql(): DbExecutor {
     return testExecutorOverride;
   }
   if (!cachedExecutor) {
-    const dbUrl = process.env.DATABASE_URL;
+    const dbUrl = process.env.DATABASE_URL ?? process.env.POSTGRES_URL;
     if (!dbUrl) {
-      throw new Error('DATABASE_URL environment variable is not configured');
+      throw new Error('DATABASE_URL or POSTGRES_URL environment variable is not configured');
     }
     const neonClient = neon(dbUrl);
     cachedExecutor = {

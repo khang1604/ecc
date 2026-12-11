@@ -77,7 +77,7 @@ export async function insertOpkBatch(
   const opkPubs = items.map((item) => item.pubKey);
   await db.query(
     `INSERT INTO one_time_prekeys (user_id, cipher_suite, opk_id, opk_pub)
-     SELECT $1, $2, u.opk_id, u.opk_pub
+     SELECT $1::uuid, $2::varchar, u.opk_id, u.opk_pub
      FROM UNNEST($3::int[], $4::text[]) AS u(opk_id, opk_pub)
      ON CONFLICT (user_id, cipher_suite, opk_id) DO NOTHING`,
     [userId, suite, opkIds, opkPubs],
@@ -209,9 +209,9 @@ export async function listDirectoryUsers(
             (NOW() - last_seen_at < INTERVAL '45 seconds') AS online,
             last_seen_at
      FROM users
-     WHERE id <> $1 AND ($2 = '' OR username ILIKE $2 || '%')
+     WHERE id <> $1::uuid AND ($2::text = '' OR username ILIKE $2::text || '%')
      ORDER BY online DESC, last_seen_at DESC
-     LIMIT $3`,
+     LIMIT $3::int`,
     [excludeUserId, searchPrefix.trim().toLowerCase(), safeLimit],
   );
   return rows.map((r) => ({
