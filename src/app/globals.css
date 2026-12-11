@@ -1,0 +1,48 @@
+@import "tailwindcss";
+
+:root {
+  --chat-bg: #0B141A;
+  --panel-bg: #111B21;
+  --panel-elevated: #202C33;
+  --input-bg: #2A3942;
+  --bubble-out: #005C4B;
+  --ink-main: #E9EDEF;
+  --ink-muted: #8696A0;
+  --brand: #00A884;
+  --brand-hover: #06CF9C;
+  --danger: #F15C6D;
+  --warning: #F59E0B;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+html,
+body {
+  background-color: var(--chat-bg);
+  color: var(--ink-main);
+  font-family: var(--font-ibm-plex-sans), system-ui, -apple-system, sans-serif;
+}
+
+.font-mono {
+  font-family: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+.focus-ring:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.chat-wallpaper {
+  background-color: var(--chat-bg);
+  background-image: radial-gradient(rgba(134, 150, 160, 0.08) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.mono-num {
+  font-variant-numeric: tabular-nums;
+}

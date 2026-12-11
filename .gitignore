@@ -1,0 +1,25 @@
+# Dependencies & Build Outputs
+node_modules/
+.next/
+out/
+dist/
+.vercel/
+*.tsbuildinfo
+next-env.d.ts
+
+# Environment Secrets
+.env
+.env.*
+!.env.example
+
+# Logs & Local Tooling Caches
+*.log
+.local/
+graphify-out/
+coverage/
+
+# Python Crypto Lab
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/

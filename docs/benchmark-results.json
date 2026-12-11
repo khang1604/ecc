@@ -1,0 +1,139 @@
+{
+  "generated_at_utc": "2026-12-11T07:32:50.721852+00:00",
+  "environment": {
+    "platform": "Windows-11-10.0.26300-SP0",
+    "python": "3.13.15",
+    "processor": "AMD64 Family 25 Model 80 Stepping 0, AuthenticAMD"
+  },
+  "asymmetric": {
+    "curve25519_ed25519": {
+      "keygen": {
+        "iterations": 1000.0,
+        "mean_ms": 0.0338,
+        "median_ms": 0.0304,
+        "p95_ms": 0.045
+      },
+      "ecdh": {
+        "iterations": 1000.0,
+        "mean_ms": 0.0329,
+        "median_ms": 0.0302,
+        "p95_ms": 0.0393
+      },
+      "sign": {
+        "iterations": 1000.0,
+        "mean_ms": 0.0334,
+        "median_ms": 0.0312,
+        "p95_ms": 0.0432
+      },
+      "verify": {
+        "iterations": 1000.0,
+        "mean_ms": 0.0943,
+        "median_ms": 0.0879,
+        "p95_ms": 0.1222
+      },
+      "public_key_bytes": 32,
+      "signature_bytes": 64
+    },
+    "nist_p256": {
+      "keygen": {
+        "iterations": 1000.0,
+        "mean_ms": 0.0158,
+        "median_ms": 0.0141,
+        "p95_ms": 0.0248
+      },
+      "ecdh": {
+        "iterations": 1000.0,
+        "mean_ms": 0.044,
+        "median_ms": 0.0425,
+        "p95_ms": 0.0541
+      },
+      "sign": {
+        "iterations": 1000.0,
+        "mean_ms": 0.0241,
+        "median_ms": 0.0225,
+        "p95_ms": 0.0334
+      },
+      "verify": {
+        "iterations": 1000.0,
+        "mean_ms": 0.0632,
+        "median_ms": 0.0572,
+        "p95_ms": 0.0874
+      },
+      "public_key_raw_bytes": 65,
+      "public_key_spki_bytes": 91,
+      "signature_der_bytes": 71
+    },
+    "rsa_3072": {
+      "keygen": {
+        "iterations": 30.0,
+        "mean_ms": 161.1246,
+        "median_ms": 139.3587,
+        "p95_ms": 414.6197
+      },
+      "sign": {
+        "iterations": 200.0,
+        "mean_ms": 1.5787,
+        "median_ms": 1.5544,
+        "p95_ms": 1.6542
+      },
+      "verify": {
+        "iterations": 1000.0,
+        "mean_ms": 0.0411,
+        "median_ms": 0.0407,
+        "p95_ms": 0.0421
+      },
+      "public_key_spki_bytes": 422,
+      "signature_bytes": 384
+    }
+  },
+  "aead": {
+    "64B": {
+      "aes_256_gcm": {
+        "iterations": 1000.0,
+        "mean_ms": 0.0012,
+        "median_ms": 0.0011,
+        "p95_ms": 0.0018,
+        "throughput_mb_s": 50.86
+      },
+      "chacha20_poly1305": {
+        "iterations": 1000.0,
+        "mean_ms": 0.0012,
+        "median_ms": 0.0012,
+        "p95_ms": 0.0013,
+        "throughput_mb_s": 50.86
+      }
+    },
+    "1KB": {
+      "aes_256_gcm": {
+        "iterations": 1000.0,
+        "mean_ms": 0.0015,
+        "median_ms": 0.0015,
+        "p95_ms": 0.0015,
+        "throughput_mb_s": 651.04
+      },
+      "chacha20_poly1305": {
+        "iterations": 1000.0,
+        "mean_ms": 0.0017,
+        "median_ms": 0.0017,
+        "p95_ms": 0.0017,
+        "throughput_mb_s": 574.45
+      }
+    },
+    "16KB": {
+      "aes_256_gcm": {
+        "iterations": 1000.0,
+        "mean_ms": 0.0047,
+        "median_ms": 0.0046,
+        "p95_ms": 0.0047,
+        "throughput_mb_s": 3324.47
+      },
+      "chacha20_poly1305": {
+        "iterations": 1000.0,
+        "mean_ms": 0.0073,
+        "median_ms": 0.0073,
+        "p95_ms": 0.0074,
+        "throughput_mb_s": 2140.41
+      }
+    }
+  }
+}
