@@ -29,7 +29,7 @@ Toàn bộ tài liệu thiết kế được tổ chức trong thư mục `docs/
 | 05 | [05-TEST-AND-BENCHMARK.md](docs/05-TEST-AND-BENCHMARK.md) | Ma trận kiểm thử bảo mật (`SEC-01..SEC-07`), kiểm thử tương thích OpenSSL/WebCrypto (`INT-01..INT-04`), xuất số liệu CSV/JSON trên UI, benchmark vi mô và kịch bản chịu tải k6 (Smoke Vercel + 5.000 VUs local). |
 | 06 | [06-ROADMAP-AND-PQC.md](docs/06-ROADMAP-AND-PQC.md) | Lộ trình triển khai theo Milestone (M1.5 → M5 và hướng mở rộng Phase 2 X3DH/Double Ratchet → MLS RFC 9420 → Hybrid PQC ML-KEM/X-Wing). |
 | 07 | [07-REFERENCES.md](docs/07-REFERENCES.md) | Danh mục 40 tài liệu tham khảo chuẩn học thuật đã lọc từ 112 nguồn Notebook, phân loại rõ nguồn cốt lõi (Báo cáo & MVP) vs mở rộng (Phase 2) và bổ trợ. |
-| 08 | [08-REPORT-AND-PRESENTATION-GUIDE.md](docs/08-REPORT-AND-PRESENTATION-GUIDE.md) | Cẩm nang đồng bộ Báo cáo 4 Chương, Slide 3 người (14 Slide chính + 3 Phụ lục), **Hướng dẫn Quay & Chụp Demo A→Z (`alice`/`bob`)** và đối soát 3 file Google Docs. |
+| 08 | [08-REPORT-AND-PRESENTATION-GUIDE.md](docs/08-REPORT-AND-PRESENTATION-GUIDE.md) | Cẩm nang viết Báo cáo 4 Chương, làm 14+3 Slide cho nhóm 3 người, thực hành lấy ví dụ trên web & Hướng dẫn Quay/Chụp Demo A→Z (`alice`/`bob`). |
 | 09 | [PROGRESS.md](docs/PROGRESS.md) | Nhật ký tiến độ dự án, kết quả kiểm thử/benchmark/k6 thực tế và ghi chú vận hành. |
 
 ---
