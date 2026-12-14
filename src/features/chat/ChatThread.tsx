@@ -140,8 +140,8 @@ export function ChatThread({
             className="max-w-lg mx-auto p-3 rounded-xl bg-[#F59E0B]/15 border border-[#F59E0B]/40 text-xs flex items-center justify-between gap-3"
           >
             <div className="leading-relaxed text-[#E9EDEF]">
-              <span className="font-semibold text-[#F59E0B]">Mã bảo mật đã thay đổi.</span> Hãy
-              kiểm tra lại mã xác thực với người nhận.
+              <span className="font-semibold text-[#F59E0B]">Khóa bảo mật đã thay đổi.</span> Người
+              nhận vừa thiết lập lại thiết bị mới.
             </div>
             <button
               type="button"

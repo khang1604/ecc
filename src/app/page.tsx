@@ -84,7 +84,6 @@ export default function HomePage() {
 
       <SecurityDrawer
         open={securityOpen}
-        currentUserKeys={ctrl.deviceKeys}
         activePeer={ctrl.activePeer}
         activeSuite={ctrl.activeSuite}
         selectedMessage={selectedMessage}

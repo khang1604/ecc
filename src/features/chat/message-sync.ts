@@ -5,6 +5,7 @@ import {
   type ServerMessageRecord,
 } from '@/features/chat/api-client';
 import { getCurveDisplayLabel } from '@/features/shared/helpers';
+import { CryptoValidationError } from '@/lib/crypto/encoding';
 import { generatePrekeyRefillBatch } from '@/lib/crypto/keygen';
 import {
   appendTelemetryRecord,
@@ -144,8 +145,9 @@ export async function decryptServerBatch(params: {
       if (params.activePeerId !== row.sender_id) {
         unreadIncrements[row.sender_id] = (unreadIncrements[row.sender_id] ?? 0) + 1;
       }
-    } catch {
-      // Drop unverifiable or already-seen payload without breaking valid stream items
+    } catch (err: unknown) {
+      const reason = err instanceof CryptoValidationError ? err.code : 'ERR_DECRYPT_FAILED';
+      console.warn('[ECC-E2EE] Rejected invalid envelope:', { msgId: row.id, reason });
     }
   }
 
