@@ -148,7 +148,7 @@ export function ChatThread({
             ) : (
               <>
                 <LockOpen className="w-3.5 h-3.5 shrink-0 text-[#F59E0B]" aria-hidden="true" />
-                <span>Đang ở chế độ chưa mã hóa. Nội dung gửi đi là văn bản rõ.</span>
+                <span>Chưa bật mã hóa đầu cuối</span>
               </>
             )}
           </button>
