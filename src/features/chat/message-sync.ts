@@ -16,7 +16,7 @@ import {
 } from '@/lib/crypto/keystore';
 import { decryptMessageEnvelope, ReplayGuard } from '@/lib/crypto/protocol';
 import type { DecryptedMessageItem, DeviceKeyBundle, TelemetryRecord } from '@/lib/crypto/types';
-import type { CipherSuiteId } from '@/lib/protocol/schemas';
+import { isPlaintextDemoEnvelope, type CipherSuiteId } from '@/lib/protocol/schemas';
 
 export async function detectDirectoryKeyChanges(
   ownerId: string,
@@ -83,6 +83,7 @@ export async function decryptServerBatch(params: {
   items: DecryptedMessageItem[];
   unreadIncrements: Record<string, number>;
   flaggedKeyPeers: Record<string, boolean>;
+  blockedTamperByPeer: Record<string, number>;
   latestTelemetry: TelemetryRecord[] | null;
 }> {
   let maxSeq = 0;
@@ -90,6 +91,7 @@ export async function decryptServerBatch(params: {
   const items: DecryptedMessageItem[] = [];
   const unreadIncrements: Record<string, number> = {};
   const flaggedKeyPeers: Record<string, boolean> = {};
+  const blockedTamperByPeer: Record<string, number> = {};
   let latestTelemetry: TelemetryRecord[] | null = null;
 
   for (const row of params.records) {
@@ -97,6 +99,30 @@ export async function decryptServerBatch(params: {
       maxSeq = row.seq;
     }
     if (row.recipient_id !== params.keys.userId) {
+      continue;
+    }
+    if (isPlaintextDemoEnvelope(row.envelope)) {
+      try {
+        params.replayGuard.assertFresh(row.id);
+      } catch {
+        continue;
+      }
+      items.push({
+        msgId: row.id,
+        seq: Number(row.seq),
+        peerId: row.sender_id,
+        mine: false,
+        suite: row.envelope.suite,
+        text: row.envelope.plaintext,
+        sentAt: row.envelope.sentAt,
+        status: 'DELIVERED',
+        metrics: { ecdhMs: 0, aeadMs: 0, signatureMs: 0, totalMs: 0 },
+        envelope: row.envelope,
+      });
+      ackIds.push(row.id);
+      if (params.activePeerId !== row.sender_id) {
+        unreadIncrements[row.sender_id] = (unreadIncrements[row.sender_id] ?? 0) + 1;
+      }
       continue;
     }
     try {
@@ -148,11 +174,14 @@ export async function decryptServerBatch(params: {
     } catch (err: unknown) {
       const reason = err instanceof CryptoValidationError ? err.code : 'ERR_DECRYPT_FAILED';
       console.warn('[ECC-E2EE] Rejected invalid envelope:', { msgId: row.id, reason });
+      if (reason !== 'ERR_REPLAY_DETECTED') {
+        blockedTamperByPeer[row.sender_id] = (blockedTamperByPeer[row.sender_id] ?? 0) + 1;
+      }
     }
   }
 
   if (ackIds.length > 0) {
     void apiAckMessages(ackIds);
   }
-  return { maxSeq, items, unreadIncrements, flaggedKeyPeers, latestTelemetry };
+  return { maxSeq, items, unreadIncrements, flaggedKeyPeers, blockedTamperByPeer, latestTelemetry };
 }

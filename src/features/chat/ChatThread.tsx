@@ -1,20 +1,24 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, CheckCheck, ChevronLeft, Lock, Send } from 'lucide-react';
+import { Check, CheckCheck, ChevronLeft, Lock, LockOpen, Send, ShieldAlert } from 'lucide-react';
 import type { DirectoryUser } from '@/features/chat/api-client';
 import { formatShortTime, getAvatarStyle } from '@/features/shared/helpers';
 import type { DecryptedMessageItem } from '@/lib/crypto/types';
+import { PLAINTEXT_DEMO_SUITE } from '@/lib/protocol/schemas';
 
 interface ChatThreadProps {
   visibleOnMobile: boolean;
   activePeer: DirectoryUser | null;
   messages: DecryptedMessageItem[];
   selectedMsgId: string | null;
+  encryptionEnabled: boolean;
   showKeyChangeWarning: boolean;
+  blockedTamperCount: number;
   sendError: string | null;
   sending: boolean;
   onAckKeyChange: () => void;
+  onDismissTamperAlert: () => void;
   onMobileBack: () => void;
   onOpenSecurity: (msgId?: string) => void;
   onSendMessage: (plaintext: string) => Promise<void>;
@@ -25,10 +29,13 @@ export function ChatThread({
   activePeer,
   messages,
   selectedMsgId,
+  encryptionEnabled,
   showKeyChangeWarning,
+  blockedTamperCount,
   sendError,
   sending,
   onAckKeyChange,
+  onDismissTamperAlert,
   onMobileBack,
   onOpenSecurity,
   onSendMessage,
@@ -127,12 +134,49 @@ export function ChatThread({
           <button
             type="button"
             onClick={() => onOpenSecurity()}
-            className="focus-ring cursor-pointer max-w-md px-3.5 py-2 rounded-xl text-center text-xs leading-relaxed flex items-center gap-2 bg-[#202C33] text-[#8696A0] border border-[#8696A0]/15"
+            className={`focus-ring cursor-pointer max-w-md px-3.5 py-2 rounded-xl text-center text-xs leading-relaxed flex items-center gap-2 border ${
+              encryptionEnabled
+                ? 'bg-[#202C33] text-[#8696A0] border-[#8696A0]/15'
+                : 'bg-[#F59E0B]/15 text-[#F59E0B] border-[#F59E0B]/40'
+            }`}
           >
-            <Lock className="w-3.5 h-3.5 shrink-0 text-[#00A884]" aria-hidden="true" />
-            <span>Tin nhắn trong cuộc trò chuyện này được mã hóa đầu cuối.</span>
+            {encryptionEnabled ? (
+              <>
+                <Lock className="w-3.5 h-3.5 shrink-0 text-[#00A884]" aria-hidden="true" />
+                <span>Tin nhắn trong cuộc trò chuyện này được mã hóa đầu cuối.</span>
+              </>
+            ) : (
+              <>
+                <LockOpen className="w-3.5 h-3.5 shrink-0 text-[#F59E0B]" aria-hidden="true" />
+                <span>Đang ở chế độ chưa mã hóa. Nội dung gửi đi là văn bản rõ.</span>
+              </>
+            )}
           </button>
         </div>
+
+        {blockedTamperCount > 0 && (
+          <div
+            role="alert"
+            className="max-w-lg mx-auto p-3 rounded-xl bg-[#F15C6D]/15 border border-[#F15C6D]/50 text-xs flex items-center justify-between gap-3"
+          >
+            <div className="flex items-start gap-2 leading-relaxed text-[#E9EDEF]">
+              <ShieldAlert className="w-4 h-4 text-[#F15C6D] shrink-0 mt-0.5" aria-hidden="true" />
+              <div>
+                <span className="font-semibold text-[#F15C6D]">
+                  Đã chặn {blockedTamperCount} tin nhắn bị can thiệp.
+                </span>{' '}
+                Chữ ký số không hợp lệ nên nội dung giả mạo đã bị hủy bỏ.
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onDismissTamperAlert}
+              className="focus-ring cursor-pointer px-3 py-1.5 min-h-[36px] rounded-lg bg-[#F15C6D] text-white font-semibold shrink-0"
+            >
+              Đã hiểu
+            </button>
+          </div>
+        )}
 
         {showKeyChangeWarning && (
           <div
@@ -180,6 +224,9 @@ export function ChatThread({
                   {msg.text}
                 </p>
                 <div className="flex items-center justify-end gap-1.5 mt-1 text-[11px] text-[#E9EDEF]/70">
+                  {msg.suite === PLAINTEXT_DEMO_SUITE && (
+                    <span className="text-[#F59E0B] font-medium">Chưa mã hóa ·</span>
+                  )}
                   <span>{formatShortTime(msg.sentAt)}</span>
                   {msg.mine &&
                     (msg.status === 'DELIVERED' ? (

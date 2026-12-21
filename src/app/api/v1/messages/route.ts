@@ -1,9 +1,9 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import {
-  e2eeEnvelopeSchema,
   MAX_ENVELOPE_BYTES,
   MAX_PAGE_LIMIT,
+  wireMessageEnvelopeSchema,
 } from '@/lib/protocol/schemas';
 import { writeAuditLog } from '@/lib/server/audit-log';
 import { requireAuth } from '@/lib/server/auth';
@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
       return jsendError(bodyResult.code, bodyResult.message, bodyResult.status);
     }
 
-    const parsed = e2eeEnvelopeSchema.safeParse(bodyResult.data);
+    const parsed = wireMessageEnvelopeSchema.safeParse(bodyResult.data);
     if (!parsed.success) {
       return jsendError('VALIDATION_ERROR', 'Malformed encrypted envelope', 400);
     }

@@ -5,8 +5,9 @@ import { POST as ackPost } from '@/app/api/v1/messages/ack/route';
 import { POST as messagesPost } from '@/app/api/v1/messages/route';
 import { POST as loginPost } from '@/app/api/v1/auth/login/route';
 import { generateDualSuiteRegistrationBundles } from '@/lib/crypto/keygen';
-import { encryptMessageEnvelope } from '@/lib/crypto/protocol';
+import { decryptMessageEnvelope, encryptMessageEnvelope, ReplayGuard } from '@/lib/crypto/protocol';
 import type { DeviceKeyBundle, PeerPrekeyBundle } from '@/lib/crypto/types';
+import { PLAINTEXT_DEMO_SUITE, type E2eeEnvelope } from '@/lib/protocol/schemas';
 import { SESSION_COOKIE_NAME, signSessionJwt } from '@/lib/server/auth';
 import { setDbExecutorForTests, type DbExecutor } from '@/lib/server/db/client';
 
@@ -259,5 +260,115 @@ describe('Zero-Knowledge REST API Security & BOLA Suite', () => {
       buildCookieRequest('http://localhost/api/v1/auth/login', { method: 'POST', body }),
     );
     expect(blockedRes.status).toBe(429);
+  });
+
+  it('contrasts DB exposure & BOLA 403 across unencrypted vs ECC-encrypted modes', async () => {
+    const mockDb = createMockDb();
+    setDbExecutorForTests(mockDb.executor);
+
+    const aliceGen = await generateDualSuiteRegistrationBundles('alice', 2, false);
+    const bobGen = await generateDualSuiteRegistrationBundles('bob', 2, false);
+    const aliceKeys: DeviceKeyBundle = {
+      userId: ALICE_ID,
+      username: 'alice',
+      keyVersion: 1,
+      curve25519: aliceGen.curve25519,
+      p256: aliceGen.p256,
+    };
+    const bobKeys: DeviceKeyBundle = {
+      userId: BOB_ID,
+      username: 'bob',
+      keyVersion: 1,
+      curve25519: bobGen.curve25519,
+      p256: bobGen.p256,
+    };
+    const bobBundle: PeerPrekeyBundle = {
+      userId: BOB_ID,
+      username: 'bob',
+      cipherSuite: 'ECC-25519-CHACHA-v1',
+      keyVersion: 1,
+      ikSignPub: bobGen.curve25519.ikSignPubB64,
+      ikDhPub: bobGen.curve25519.ikDhPubB64,
+      spkId: bobGen.curve25519.spkId,
+      spkPub: bobGen.curve25519.spkPubB64,
+      spkSig: bobGen.curve25519.spkSigB64,
+      opk: { opkId: 1, pubKey: bobGen.curve25519.opkPrivateById[1].pubB64 },
+    };
+
+    const aliceJwt = await signSessionJwt({ userId: ALICE_ID, username: 'alice' });
+    const eveJwt = await signSessionJwt({ userId: MALLORY_ID, username: 'eve' });
+
+    // Scenario 1: Plaintext mode — DB exposes plaintext, but API BOLA still blocks 3rd user Eve
+    const plainMsgId = '44444444-4444-4444-8444-444444444444';
+    const plainPayload = {
+      v: 1,
+      suite: PLAINTEXT_DEMO_SUITE,
+      msgId: plainMsgId,
+      senderId: ALICE_ID,
+      recipientId: BOB_ID,
+      plaintext: 'Chuyen khoan 50 trieu cho STK 123456',
+      sentAt: new Date().toISOString(),
+    };
+    const eveSpoofPlain = await messagesPost(
+      buildCookieRequest('http://localhost/api/v1/messages', {
+        method: 'POST',
+        jwt: eveJwt,
+        body: JSON.stringify(plainPayload),
+      }),
+    );
+    expect(eveSpoofPlain.status).toBe(403);
+
+    const plainSend = await messagesPost(
+      buildCookieRequest('http://localhost/api/v1/messages', {
+        method: 'POST',
+        jwt: aliceJwt,
+        body: JSON.stringify(plainPayload),
+      }),
+    );
+    expect(plainSend.status).toBe(201);
+
+    const eveAuditPlain = await auditGet(
+      buildCookieRequest(`http://localhost/api/v1/messages/audit?messageId=${plainMsgId}`, {
+        method: 'GET',
+        jwt: eveJwt,
+      }),
+    );
+    expect(eveAuditPlain.status).toBe(403);
+
+    // Compromised DB attacker reads plaintext directly from stored row
+    const storedPlain = JSON.stringify(mockDb.storedMessages.get(plainMsgId));
+    expect(storedPlain).toContain('Chuyen khoan 50 trieu cho STK 123456');
+
+    // Scenario 2: ECC mode — DB stores zero plaintext, and flipping ciphertext is rejected by Bob
+    const { envelope: eccEnvelope } = await encryptMessageEnvelope({
+      senderKeys: aliceKeys,
+      peerBundle: bobBundle,
+      plaintext: 'Mat khau bi mat HUTECH2026',
+    });
+    const eccSend = await messagesPost(
+      buildCookieRequest('http://localhost/api/v1/messages', {
+        method: 'POST',
+        jwt: aliceJwt,
+        body: JSON.stringify(eccEnvelope),
+      }),
+    );
+    expect(eccSend.status).toBe(201);
+
+    const storedEcc = mockDb.storedMessages.get(eccEnvelope.msgId);
+    expect(JSON.stringify(storedEcc)).not.toContain('Mat khau bi mat HUTECH2026');
+
+    const originalCipher = (storedEcc!.envelope as E2eeEnvelope).ciphertext;
+    const tamperedEcc: E2eeEnvelope = {
+      ...(storedEcc!.envelope as E2eeEnvelope),
+      msgId: '55555555-5555-4555-8555-555555555555',
+      ciphertext: `${originalCipher[0] === 'A' ? 'B' : 'A'}${originalCipher.slice(1)}`,
+    };
+    await expect(
+      decryptMessageEnvelope({
+        envelope: tamperedEcc,
+        recipientKeys: bobKeys,
+        replayGuard: new ReplayGuard(),
+      }),
+    ).rejects.toThrow();
   });
 });

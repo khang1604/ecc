@@ -1,4 +1,4 @@
-import type { CipherSuiteId, E2eeEnvelope } from '@/lib/protocol/schemas';
+import type { CipherSuiteId, WireMessageEnvelope, WireSuiteId } from '@/lib/protocol/schemas';
 
 export interface CryptoTimingMetrics {
   ecdhMs: number;
@@ -59,12 +59,12 @@ export interface DecryptedMessageItem {
   seq: number;
   peerId: string;
   mine: boolean;
-  suite: CipherSuiteId;
+  suite: WireSuiteId;
   text: string;
   sentAt: string;
   status: 'SENT' | 'DELIVERED';
   metrics: CryptoTimingMetrics;
-  envelope: E2eeEnvelope;
+  envelope: WireMessageEnvelope;
 }
 
 export interface TelemetryRecord {

@@ -1,4 +1,4 @@
-import type { E2eeEnvelope } from '@/lib/protocol/schemas';
+import type { WireMessageEnvelope } from '@/lib/protocol/schemas';
 import { ensureSchema, getSql } from '@/lib/server/db/client';
 
 export interface StoredMessageRow extends Record<string, unknown> {
@@ -7,13 +7,13 @@ export interface StoredMessageRow extends Record<string, unknown> {
   sender_id: string;
   recipient_id: string;
   cipher_suite: string;
-  envelope: E2eeEnvelope;
+  envelope: WireMessageEnvelope;
   status: 'SENT' | 'DELIVERED';
   created_at: string;
   delivered_at: string | null;
 }
 
-export async function insertEncryptedMessage(envelope: E2eeEnvelope): Promise<{
+export async function insertEncryptedMessage(envelope: WireMessageEnvelope): Promise<{
   seq: number;
   id: string;
   status: 'SENT' | 'DELIVERED';

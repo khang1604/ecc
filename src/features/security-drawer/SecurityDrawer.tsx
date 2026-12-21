@@ -9,7 +9,11 @@ import {
 } from '@/features/chat/api-client';
 import { getCurveDisplayLabel } from '@/features/shared/helpers';
 import type { DecryptedMessageItem } from '@/lib/crypto/types';
-import type { CipherSuiteId } from '@/lib/protocol/schemas';
+import {
+  isPlaintextDemoEnvelope,
+  PLAINTEXT_DEMO_SUITE,
+  type CipherSuiteId,
+} from '@/lib/protocol/schemas';
 
 interface SecurityDrawerProps {
   open: boolean;
@@ -54,10 +58,26 @@ export function SecurityDrawer({
     return null;
   }
 
-  const effectiveSuite = selectedMessage?.suite ?? activeSuite;
-  const curveLabel = getCurveDisplayLabel(effectiveSuite);
+  const isPlain = selectedMessage?.suite === PLAINTEXT_DEMO_SUITE;
+  const curveLabel = isPlain
+    ? 'Chưa mã hóa'
+    : getCurveDisplayLabel(
+        selectedMessage && selectedMessage.suite !== PLAINTEXT_DEMO_SUITE
+          ? selectedMessage.suite
+          : activeSuite,
+      );
 
   const displayedEnvelope = auditRecord?.envelope ?? selectedMessage?.envelope ?? null;
+  const displayedPayload = displayedEnvelope
+    ? isPlaintextDemoEnvelope(displayedEnvelope)
+      ? displayedEnvelope.plaintext
+      : displayedEnvelope.ciphertext
+    : 'Chưa có tin nhắn được chọn';
+  const displayedSignature = displayedEnvelope
+    ? isPlaintextDemoEnvelope(displayedEnvelope)
+      ? 'Không có chữ ký số'
+      : displayedEnvelope.sig
+    : 'Chưa có dữ liệu';
   const metrics = selectedMessage?.metrics ?? { ecdhMs: 0, aeadMs: 0, signatureMs: 0, totalMs: 0 };
 
   return (
@@ -118,13 +138,13 @@ export function SecurityDrawer({
             <div className="space-y-1">
               <div className="text-[#8696A0]">Bản mã lưu trên máy chủ</div>
               <div className="font-mono text-[#E9EDEF] break-all p-2 rounded-lg bg-[#0B141A]">
-                {displayedEnvelope?.ciphertext ?? 'Chưa có tin nhắn được chọn'}
+                {displayedPayload}
               </div>
             </div>
             <div className="space-y-1">
               <div className="text-[#8696A0]">Chữ ký số</div>
               <div className="font-mono text-[#E9EDEF] break-all p-2 rounded-lg bg-[#0B141A]">
-                {displayedEnvelope?.sig ?? 'Chưa có dữ liệu'}
+                {displayedSignature}
               </div>
             </div>
           </div>

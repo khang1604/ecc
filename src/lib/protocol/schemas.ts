@@ -2,6 +2,8 @@ import { z } from 'zod';
 
 export const CIPHER_SUITES = ['ECC-25519-CHACHA-v1', 'ECC-P256-AESGCM-v1'] as const;
 export type CipherSuiteId = (typeof CIPHER_SUITES)[number];
+export const PLAINTEXT_DEMO_SUITE = 'PLAIN-DEMO-v1' as const;
+export type WireSuiteId = CipherSuiteId | typeof PLAINTEXT_DEMO_SUITE;
 
 export const MAX_HTTP_BODY_BYTES = 1_048_576; // 1 MB hard cap
 export const MAX_ENVELOPE_BYTES = 65_536; // 64 KB E2EE frame cap
@@ -98,6 +100,27 @@ export const e2eeEnvelopeSchema = z.object({
 });
 
 export type E2eeEnvelope = z.infer<typeof e2eeEnvelopeSchema>;
+
+export const plaintextDemoEnvelopeSchema = z.object({
+  v: z.literal(1),
+  suite: z.literal(PLAINTEXT_DEMO_SUITE),
+  msgId: uuidSchema,
+  senderId: uuidSchema,
+  recipientId: uuidSchema,
+  plaintext: z.string().min(1).max(4000),
+  sentAt: z.string().datetime(),
+});
+
+export type PlaintextDemoEnvelope = z.infer<typeof plaintextDemoEnvelopeSchema>;
+
+export const wireMessageEnvelopeSchema = z.union([e2eeEnvelopeSchema, plaintextDemoEnvelopeSchema]);
+export type WireMessageEnvelope = z.infer<typeof wireMessageEnvelopeSchema>;
+
+export function isPlaintextDemoEnvelope(
+  envelope: WireMessageEnvelope,
+): envelope is PlaintextDemoEnvelope {
+  return envelope.suite === PLAINTEXT_DEMO_SUITE;
+}
 
 export const ackMessageRequestSchema = z.object({
   messageIds: z.array(uuidSchema).min(1).max(MAX_PAGE_LIMIT),

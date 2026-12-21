@@ -59,12 +59,19 @@ export default function HomePage() {
         activePeer={ctrl.activePeer}
         messages={ctrl.activeMessages}
         selectedMsgId={selectedMessage?.msgId ?? null}
+        encryptionEnabled={ctrl.encryptionEnabled}
         showKeyChangeWarning={Boolean(ctrl.activePeer && ctrl.keyChangedPeers[ctrl.activePeer.id])}
+        blockedTamperCount={ctrl.activePeer ? (ctrl.blockedTamperByPeer[ctrl.activePeer.id] ?? 0) : 0}
         sendError={ctrl.sendError}
         sending={ctrl.sending}
         onAckKeyChange={() => {
           if (ctrl.activePeer) {
             void ctrl.handleAckKeyChange(ctrl.activePeer);
+          }
+        }}
+        onDismissTamperAlert={() => {
+          if (ctrl.activePeer) {
+            ctrl.handleDismissTamperAlert(ctrl.activePeer.id);
           }
         }}
         onMobileBack={ctrl.handleClearActivePeer}
@@ -94,9 +101,11 @@ export default function HomePage() {
         open={menuOpen}
         username={ctrl.sessionUser.username}
         activeSuite={ctrl.activeSuite}
+        encryptionEnabled={ctrl.encryptionEnabled}
         telemetryCount={ctrl.telemetry.length}
         onClose={() => setMenuOpen(false)}
         onChangeSuite={(suite) => ctrl.setActiveSuite(suite)}
+        onChangeEncryptionEnabled={(enabled) => ctrl.setEncryptionEnabled(enabled)}
         onExportCsv={ctrl.handleExportCsv}
         onExportJson={ctrl.handleExportJson}
         onResetKeys={ctrl.handleResetKeys}

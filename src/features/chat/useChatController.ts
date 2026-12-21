@@ -32,7 +32,11 @@ import {
 import { encryptMessageEnvelope, ReplayGuard } from '@/lib/crypto/protocol';
 import { buildTelemetryCsv, buildTelemetryJson, triggerFileDownload } from '@/lib/crypto/telemetry';
 import type { DecryptedMessageItem, DeviceKeyBundle, TelemetryRecord } from '@/lib/crypto/types';
-import type { CipherSuiteId } from '@/lib/protocol/schemas';
+import {
+  PLAINTEXT_DEMO_SUITE,
+  type CipherSuiteId,
+  type PlaintextDemoEnvelope,
+} from '@/lib/protocol/schemas';
 
 export function useChatController() {
   const [booting, setBooting] = useState(true);
@@ -44,11 +48,13 @@ export function useChatController() {
   const [searchQuery, setSearchQuery] = useState('');
   const [activePeerId, setActivePeerId] = useState<string | null>(null);
   const [activeSuite, setActiveSuite] = useState<CipherSuiteId>('ECC-25519-CHACHA-v1');
+  const [encryptionEnabled, setEncryptionEnabled] = useState(true);
 
   const [messages, setMessages] = useState<DecryptedMessageItem[]>([]);
   const [telemetry, setTelemetry] = useState<TelemetryRecord[]>([]);
   const [unreadByPeer, setUnreadByPeer] = useState<Record<string, number>>({});
   const [keyChangedPeers, setKeyChangedPeers] = useState<Record<string, boolean>>({});
+  const [blockedTamperByPeer, setBlockedTamperByPeer] = useState<Record<string, number>>({});
   const [sendError, setSendError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
 
@@ -75,6 +81,15 @@ export function useChatController() {
     }
     if (Object.keys(result.flaggedKeyPeers).length > 0) {
       setKeyChangedPeers((prev) => ({ ...prev, ...result.flaggedKeyPeers }));
+    }
+    if (Object.keys(result.blockedTamperByPeer).length > 0) {
+      setBlockedTamperByPeer((prev) => {
+        const next = { ...prev };
+        for (const [pid, count] of Object.entries(result.blockedTamperByPeer)) {
+          next[pid] = (next[pid] ?? 0) + count;
+        }
+        return next;
+      });
     }
     if (result.latestTelemetry) {
       setTelemetry(result.latestTelemetry);
@@ -251,6 +266,10 @@ export function useChatController() {
     [sessionUser],
   );
 
+  const handleDismissTamperAlert = useCallback((peerId: string) => {
+    setBlockedTamperByPeer((prev) => ({ ...prev, [peerId]: 0 }));
+  }, []);
+
   const handleSendMessage = useCallback(
     async (plaintext: string): Promise<string | null> => {
       if (!deviceKeys || !activePeerId) {
@@ -259,6 +278,41 @@ export function useChatController() {
       setSending(true);
       setSendError(null);
       try {
+        if (!encryptionEnabled) {
+          const plainEnvelope: PlaintextDemoEnvelope = {
+            v: 1,
+            suite: PLAINTEXT_DEMO_SUITE,
+            msgId: crypto.randomUUID(),
+            senderId: deviceKeys.userId,
+            recipientId: activePeerId,
+            plaintext,
+            sentAt: new Date().toISOString(),
+          };
+          const sendRes = await apiSendEncryptedMessage(plainEnvelope);
+          if (!sendRes.ok) {
+            setSendError(mapErrorCodeToNaturalVietnamese(sendRes.code));
+            return null;
+          }
+          const item: DecryptedMessageItem = {
+            msgId: plainEnvelope.msgId,
+            seq: sendRes.data.seq,
+            peerId: activePeerId,
+            mine: true,
+            suite: PLAINTEXT_DEMO_SUITE,
+            text: plaintext,
+            sentAt: plainEnvelope.sentAt,
+            status: sendRes.data.status,
+            metrics: { ecdhMs: 0, aeadMs: 0, signatureMs: 0, totalMs: 0 },
+            envelope: plainEnvelope,
+          };
+          setMessages((prev) => {
+            const merged = [...prev, item];
+            void saveCachedMessages(deviceKeys.userId, merged);
+            return merged;
+          });
+          return item.msgId;
+        }
+
         const bundleRes = await apiFetchPeerPrekeyBundle(activePeerId, activeSuite);
         if (!bundleRes.ok) {
           setSendError(mapErrorCodeToNaturalVietnamese(bundleRes.code));
@@ -300,7 +354,7 @@ export function useChatController() {
           suite: activeSuite,
           curveLabel: getCurveDisplayLabel(activeSuite),
           plaintextBytes: new TextEncoder().encode(plaintext).byteLength,
-          ciphertextBytes: item.envelope.ciphertext.length,
+          ciphertextBytes: encrypted.envelope.ciphertext.length,
           ...encrypted.metrics,
         });
         setTelemetry(nextTelemetry);
@@ -312,7 +366,7 @@ export function useChatController() {
         setSending(false);
       }
     },
-    [deviceKeys, activePeerId, activeSuite],
+    [deviceKeys, activePeerId, activeSuite, encryptionEnabled],
   );
 
   const handleResetKeys = useCallback(async () => {
@@ -384,10 +438,13 @@ export function useChatController() {
     activePeerId,
     activeSuite,
     setActiveSuite,
+    encryptionEnabled,
+    setEncryptionEnabled,
     activeMessages,
     lastMessageByPeer,
     unreadByPeer,
     keyChangedPeers,
+    blockedTamperByPeer,
     telemetry,
     sendError,
     sending,
@@ -395,6 +452,7 @@ export function useChatController() {
     handleSelectPeer,
     handleClearActivePeer: () => setActivePeerId(null),
     handleAckKeyChange,
+    handleDismissTamperAlert,
     handleSendMessage,
     handleResetKeys,
     handleLogout,

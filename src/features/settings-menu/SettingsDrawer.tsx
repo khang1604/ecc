@@ -9,9 +9,11 @@ interface SettingsDrawerProps {
   open: boolean;
   username: string;
   activeSuite: CipherSuiteId;
+  encryptionEnabled: boolean;
   telemetryCount: number;
   onClose: () => void;
   onChangeSuite: (suite: CipherSuiteId) => void;
+  onChangeEncryptionEnabled: (enabled: boolean) => void;
   onExportCsv: () => void;
   onExportJson: () => void;
   onResetKeys: () => Promise<void>;
@@ -22,9 +24,11 @@ export function SettingsDrawer({
   open,
   username,
   activeSuite,
+  encryptionEnabled,
   telemetryCount,
   onClose,
   onChangeSuite,
+  onChangeEncryptionEnabled,
   onExportCsv,
   onExportJson,
   onResetKeys,
@@ -84,34 +88,66 @@ export function SettingsDrawer({
 
         <div className="flex-1 overflow-y-auto p-3 space-y-4 text-xs">
           <div className="space-y-1.5">
-            <div className="px-2 font-semibold text-[#8696A0]">Đường cong mã hóa</div>
+            <div className="px-2 font-semibold text-[#8696A0]">Chế độ truyền tin</div>
             <label className="flex items-center gap-2.5 p-2.5 min-h-[44px] rounded-xl bg-[#202C33] cursor-pointer">
               <input
                 type="radio"
-                name="settings-suite"
-                checked={activeSuite === 'ECC-25519-CHACHA-v1'}
-                onChange={() => onChangeSuite('ECC-25519-CHACHA-v1')}
+                name="settings-mode"
+                checked={encryptionEnabled}
+                onChange={() => onChangeEncryptionEnabled(true)}
                 className="accent-[#00A884]"
               />
               <div>
-                <div className="font-medium text-[#E9EDEF]">Curve25519</div>
-                <div className="text-[#8696A0]">Tốc độ cao, mặc định</div>
+                <div className="font-medium text-[#E9EDEF]">Đã mã hóa đầu cuối</div>
+                <div className="text-[#8696A0]">Bảo vệ bằng khóa công khai và chữ ký số</div>
               </div>
             </label>
             <label className="flex items-center gap-2.5 p-2.5 min-h-[44px] rounded-xl bg-[#202C33] cursor-pointer">
               <input
                 type="radio"
-                name="settings-suite"
-                checked={activeSuite === 'ECC-P256-AESGCM-v1'}
-                onChange={() => onChangeSuite('ECC-P256-AESGCM-v1')}
-                className="accent-[#00A884]"
+                name="settings-mode"
+                checked={!encryptionEnabled}
+                onChange={() => onChangeEncryptionEnabled(false)}
+                className="accent-[#F59E0B]"
               />
               <div>
-                <div className="font-medium text-[#E9EDEF]">NIST P-256</div>
-                <div className="text-[#8696A0]">ECDH, ECDSA và AES-256</div>
+                <div className="font-medium text-[#F59E0B]">Chưa mã hóa</div>
+                <div className="text-[#8696A0]">Gửi văn bản rõ để đối chứng tấn công</div>
               </div>
             </label>
           </div>
+
+          {encryptionEnabled && (
+            <div className="space-y-1.5">
+              <div className="px-2 font-semibold text-[#8696A0]">Đường cong mã hóa</div>
+              <label className="flex items-center gap-2.5 p-2.5 min-h-[44px] rounded-xl bg-[#202C33] cursor-pointer">
+                <input
+                  type="radio"
+                  name="settings-suite"
+                  checked={activeSuite === 'ECC-25519-CHACHA-v1'}
+                  onChange={() => onChangeSuite('ECC-25519-CHACHA-v1')}
+                  className="accent-[#00A884]"
+                />
+                <div>
+                  <div className="font-medium text-[#E9EDEF]">Curve25519</div>
+                  <div className="text-[#8696A0]">Tốc độ cao, mặc định</div>
+                </div>
+              </label>
+              <label className="flex items-center gap-2.5 p-2.5 min-h-[44px] rounded-xl bg-[#202C33] cursor-pointer">
+                <input
+                  type="radio"
+                  name="settings-suite"
+                  checked={activeSuite === 'ECC-P256-AESGCM-v1'}
+                  onChange={() => onChangeSuite('ECC-P256-AESGCM-v1')}
+                  className="accent-[#00A884]"
+                />
+                <div>
+                  <div className="font-medium text-[#E9EDEF]">NIST P-256</div>
+                  <div className="text-[#8696A0]">ECDH, ECDSA và AES-256</div>
+                </div>
+              </label>
+            </div>
+          )}
 
           <div className="space-y-1.5">
             <div className="px-2 font-semibold text-[#8696A0]">Dữ liệu đo cho báo cáo</div>

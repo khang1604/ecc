@@ -1,5 +1,10 @@
 import type { PeerPrekeyBundle } from '@/lib/crypto/types';
-import type { CipherSuiteId, E2eeEnvelope, SuiteKeyBundleUpload } from '@/lib/protocol/schemas';
+import type {
+  CipherSuiteId,
+  SuiteKeyBundleUpload,
+  WireMessageEnvelope,
+  WireSuiteId,
+} from '@/lib/protocol/schemas';
 
 export interface AuthSessionUser {
   id: string;
@@ -24,8 +29,8 @@ export interface ServerMessageRecord {
   id: string;
   sender_id: string;
   recipient_id: string;
-  cipher_suite: CipherSuiteId;
-  envelope: E2eeEnvelope;
+  cipher_suite: WireSuiteId;
+  envelope: WireMessageEnvelope;
   status: 'SENT' | 'DELIVERED';
   created_at: string;
   delivered_at: string | null;
@@ -36,11 +41,11 @@ export interface AuditDatabaseRecord {
   id: string;
   senderId: string;
   recipientId: string;
-  cipherSuite: CipherSuiteId;
+  cipherSuite: WireSuiteId;
   status: 'SENT' | 'DELIVERED';
   createdAt: string;
   deliveredAt: string | null;
-  envelope: E2eeEnvelope;
+  envelope: WireMessageEnvelope;
 }
 
 type JSendEnvelope<T> =
@@ -114,7 +119,7 @@ export function apiFetchPeerPrekeyBundle(userId: string, suite: CipherSuiteId) {
   );
 }
 
-export function apiSendEncryptedMessage(envelope: E2eeEnvelope) {
+export function apiSendEncryptedMessage(envelope: WireMessageEnvelope) {
   return requestJson<{ seq: number; id: string; status: 'SENT' | 'DELIVERED'; createdAt: string }>(
     '/api/v1/messages',
     {
