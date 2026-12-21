@@ -135,6 +135,35 @@ export async function getMessageAuditForUser(params: {
   return { found: null, forbidden: false };
 }
 
+export async function deleteMessageForSender(
+  senderId: string,
+  messageId: string,
+): Promise<boolean> {
+  await ensureSchema();
+  const rows = await getSql().query<{ id: string }>(
+    `DELETE FROM messages
+     WHERE id = $1 AND sender_id = $2
+     RETURNING id`,
+    [messageId, senderId],
+  );
+  return rows.length > 0;
+}
+
+export async function clearConversationForUser(
+  userId: string,
+  peerId: string,
+): Promise<number> {
+  await ensureSchema();
+  const rows = await getSql().query<{ id: string }>(
+    `DELETE FROM messages
+     WHERE (sender_id = $1 AND recipient_id = $2)
+        OR (sender_id = $2 AND recipient_id = $1)
+     RETURNING id`,
+    [userId, peerId],
+  );
+  return rows.length;
+}
+
 export async function pollIncomingMessagesAndReceipts(params: {
   userId: string;
   afterSeq: number;
@@ -142,6 +171,7 @@ export async function pollIncomingMessagesAndReceipts(params: {
 }): Promise<{
   incoming: StoredMessageRow[];
   deliveredIds: string[];
+  activeIds: string[];
 }> {
   await ensureSchema();
   const safeLimit = Math.min(Math.max(1, params.limit ?? 50), 100);
@@ -167,8 +197,18 @@ export async function pollIncomingMessagesAndReceipts(params: {
     [params.userId],
   );
 
+  const activeRows = await db.query<{ id: string }>(
+    `SELECT id
+     FROM messages
+     WHERE sender_id = $1 OR recipient_id = $1
+     ORDER BY seq DESC
+     LIMIT 100`,
+    [params.userId],
+  );
+
   return {
     incoming,
     deliveredIds: receipts.map((r) => r.id),
+    activeIds: activeRows.map((r) => r.id),
   };
 }

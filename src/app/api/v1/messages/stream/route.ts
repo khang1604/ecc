@@ -27,6 +27,7 @@ export async function GET(req: NextRequest) {
   const parsedCursor = Number(lastEventHeader ?? afterSeqQuery);
   let cursorSeq = Number.isFinite(parsedCursor) ? Math.max(0, parsedCursor) : 0;
   let lastAckSignature = '';
+  let lastActiveSignature: string | null = null;
 
   const encoder = new TextEncoder();
   let closed = false;
@@ -70,7 +71,7 @@ export async function GET(req: NextRequest) {
           return;
         }
         try {
-          const { incoming, deliveredIds } = await pollIncomingMessagesAndReceipts({
+          const { incoming, deliveredIds, activeIds } = await pollIncomingMessagesAndReceipts({
             userId: auth.userId,
             afterSeq: cursorSeq,
             limit: 50,
@@ -89,6 +90,11 @@ export async function GET(req: NextRequest) {
               enqueue(formatSseFrame('ack', { messageIds: deliveredIds }));
             }
           }
+          const activeSig = activeIds.join(',');
+          if (lastActiveSignature !== null && activeSig !== lastActiveSignature) {
+            enqueue(formatSseFrame('sync', { activeIds }));
+          }
+          lastActiveSignature = activeSig;
           tickCount += 1;
           if (tickCount % HEARTBEAT_EVERY_TICKS === 1) {
             await touchUserLastSeen(auth.userId);

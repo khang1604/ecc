@@ -148,3 +148,19 @@ export function apiFetchMessageAudit(messageId: string, signal?: AbortSignal) {
     { signal },
   );
 }
+
+export function apiRecallMessage(messageId: string) {
+  const params = new URLSearchParams({ messageId });
+  return requestJson<{ deletedCount: number; messageId: string }>(
+    `/api/v1/messages?${params.toString()}`,
+    { method: 'DELETE' },
+  );
+}
+
+export function apiClearConversation(peerId: string) {
+  const params = new URLSearchParams({ peerId });
+  return requestJson<{ deletedCount: number; peerId: string }>(
+    `/api/v1/messages?${params.toString()}`,
+    { method: 'DELETE' },
+  );
+}

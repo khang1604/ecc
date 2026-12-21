@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { GET as auditGet } from '@/app/api/v1/messages/audit/route';
 import { POST as ackPost } from '@/app/api/v1/messages/ack/route';
-import { POST as messagesPost } from '@/app/api/v1/messages/route';
+import { DELETE as messagesDelete, POST as messagesPost } from '@/app/api/v1/messages/route';
 import { POST as loginPost } from '@/app/api/v1/auth/login/route';
 import { generateDualSuiteRegistrationBundles } from '@/lib/crypto/keygen';
 import { decryptMessageEnvelope, encryptMessageEnvelope, ReplayGuard } from '@/lib/crypto/protocol';
@@ -73,6 +73,16 @@ function createMockDb(): {
         };
         storedMessages.set(msgId, row);
         return [row] as unknown as T[];
+      }
+      if (sqlText.includes('DELETE FROM messages') && sqlText.includes('WHERE id = $1 AND sender_id = $2')) {
+        const msgId = String(params[0]);
+        const senderId = String(params[1]);
+        const msg = storedMessages.get(msgId);
+        if (msg && msg.sender_id === senderId) {
+          storedMessages.delete(msgId);
+          return [{ id: msgId }] as unknown as T[];
+        }
+        return [] as T[];
       }
       if (sqlText.includes('FROM messages') && sqlText.includes('WHERE id = $1')) {
         const found = storedMessages.get(String(params[0]));
@@ -360,15 +370,41 @@ describe('Zero-Knowledge REST API Security & BOLA Suite', () => {
     const originalCipher = (storedEcc!.envelope as E2eeEnvelope).ciphertext;
     const tamperedEcc: E2eeEnvelope = {
       ...(storedEcc!.envelope as E2eeEnvelope),
-      msgId: '55555555-5555-4555-8555-555555555555',
       ciphertext: `${originalCipher[0] === 'A' ? 'B' : 'A'}${originalCipher.slice(1)}`,
     };
+    const bobReplayGuard = new ReplayGuard();
+    // Bob decrypts authentic message first, then tampered in-place update with same msgId must still fail signature check
+    const authentic = await decryptMessageEnvelope({
+      envelope: storedEcc!.envelope as E2eeEnvelope,
+      recipientKeys: bobKeys,
+      replayGuard: bobReplayGuard,
+    });
+    expect(authentic.plaintext).toBe('Mat khau bi mat HUTECH2026');
+
     await expect(
       decryptMessageEnvelope({
         envelope: tamperedEcc,
         recipientKeys: bobKeys,
-        replayGuard: new ReplayGuard(),
+        replayGuard: bobReplayGuard,
       }),
-    ).rejects.toThrow();
+    ).rejects.toThrow('Verify-before-Decrypt rejected envelope');
+
+    // Recall BOLA: Eve cannot recall Alice's message (403); Alice can recall her own message (200)
+    const eveRecall = await messagesDelete(
+      buildCookieRequest(`http://localhost/api/v1/messages?messageId=${plainMsgId}`, {
+        method: 'DELETE',
+        jwt: eveJwt,
+      }),
+    );
+    expect(eveRecall.status).toBe(403);
+
+    const aliceRecall = await messagesDelete(
+      buildCookieRequest(`http://localhost/api/v1/messages?messageId=${plainMsgId}`, {
+        method: 'DELETE',
+        jwt: aliceJwt,
+      }),
+    );
+    expect(aliceRecall.status).toBe(200);
+    expect(mockDb.storedMessages.has(plainMsgId)).toBe(false);
   });
 });

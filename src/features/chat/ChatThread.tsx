@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, CheckCheck, ChevronLeft, Lock, LockOpen, Send, ShieldAlert } from 'lucide-react';
+import { Check, CheckCheck, ChevronLeft, Lock, LockOpen, Send, ShieldAlert, Trash2 } from 'lucide-react';
 import type { DirectoryUser } from '@/features/chat/api-client';
 import { formatShortTime, getAvatarStyle } from '@/features/shared/helpers';
 import type { DecryptedMessageItem } from '@/lib/crypto/types';
@@ -18,6 +18,8 @@ interface ChatThreadProps {
   sending: boolean;
   onAckKeyChange: () => void;
   onDismissTamperAlert: () => void;
+  onRecallMessage: (msgId: string) => Promise<void>;
+  onClearConversation: () => Promise<void>;
   onMobileBack: () => void;
   onOpenSecurity: (msgId?: string) => void;
   onSendMessage: (plaintext: string) => Promise<void>;
@@ -35,6 +37,8 @@ export function ChatThread({
   sending,
   onAckKeyChange,
   onDismissTamperAlert,
+  onRecallMessage,
+  onClearConversation,
   onMobileBack,
   onOpenSecurity,
   onSendMessage,
@@ -117,15 +121,28 @@ export function ChatThread({
           </button>
         </div>
 
-        <button
-          type="button"
-          onClick={() => onOpenSecurity()}
-          className="focus-ring cursor-pointer w-11 h-11 rounded-full flex items-center justify-center text-[#00A884] hover:bg-[#00A884]/15 transition-colors shrink-0"
-          aria-label="Thông tin bảo mật"
-          title="Thông tin bảo mật"
-        >
-          <Lock className="w-4 h-4" aria-hidden="true" />
-        </button>
+        <div className="flex items-center gap-1 shrink-0">
+          {messages.length > 0 && (
+            <button
+              type="button"
+              onClick={() => void onClearConversation()}
+              className="focus-ring cursor-pointer w-11 h-11 rounded-full flex items-center justify-center text-[#8696A0] hover:text-[#F15C6D] hover:bg-[#F15C6D]/15 transition-colors shrink-0"
+              aria-label="Xóa cuộc trò chuyện"
+              title="Xóa cuộc trò chuyện"
+            >
+              <Trash2 className="w-4 h-4" aria-hidden="true" />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => onOpenSecurity()}
+            className="focus-ring cursor-pointer w-11 h-11 rounded-full flex items-center justify-center text-[#00A884] hover:bg-[#00A884]/15 transition-colors shrink-0"
+            aria-label="Thông tin bảo mật"
+            title="Thông tin bảo mật"
+          >
+            <Lock className="w-4 h-4" aria-hidden="true" />
+          </button>
+        </div>
       </header>
 
       <div className="flex-1 overflow-y-auto chat-wallpaper px-3 sm:px-6 md:px-10 py-4 space-y-2.5 select-text">
@@ -209,8 +226,19 @@ export function ChatThread({
           {messages.map((msg) => (
             <div
               key={msg.msgId}
-              className={`flex ${msg.mine ? 'justify-end' : 'justify-start'}`}
+              className={`group/row flex items-center gap-1.5 ${msg.mine ? 'justify-end' : 'justify-start'}`}
             >
+              {msg.mine && (
+                <button
+                  type="button"
+                  onClick={() => void onRecallMessage(msg.msgId)}
+                  className="focus-ring cursor-pointer w-9 h-9 rounded-full flex items-center justify-center text-[#8696A0] opacity-70 sm:opacity-0 sm:group-hover/row:opacity-100 sm:focus:opacity-100 hover:text-[#F15C6D] hover:bg-[#F15C6D]/15 transition-all shrink-0"
+                  aria-label="Thu hồi tin nhắn"
+                  title="Thu hồi tin nhắn"
+                >
+                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => onOpenSecurity(msg.msgId)}

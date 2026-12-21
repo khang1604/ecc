@@ -2,11 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  apiClearConversation,
   apiFetchMe,
   apiFetchPeerPrekeyBundle,
   apiListMessages,
   apiListUsers,
   apiLogout,
+  apiRecallMessage,
   apiResetDeviceKeys,
   apiSendEncryptedMessage,
   type AuthSessionUser,
@@ -105,10 +107,17 @@ export function useChatController() {
     }
     if (result.items.length > 0) {
       setMessages((prev) => {
-        const existingIds = new Set(prev.map((m) => m.msgId));
-        const merged = [...prev, ...result.items.filter((m) => !existingIds.has(m.msgId))];
-        void saveCachedMessages(keys.userId, merged);
-        return merged;
+        const next = [...prev];
+        for (const incoming of result.items) {
+          const existingIndex = next.findIndex((m) => m.msgId === incoming.msgId);
+          if (existingIndex >= 0) {
+            next[existingIndex] = incoming;
+          } else {
+            next.push(incoming);
+          }
+        }
+        void saveCachedMessages(keys.userId, next);
+        return next;
       });
     }
   }, []);
@@ -201,6 +210,22 @@ export function useChatController() {
         // Ignore malformed ACK payload
       }
     });
+    source.addEventListener('sync', (evt) => {
+      try {
+        const payload = JSON.parse((evt as MessageEvent<string>).data) as { activeIds: string[] };
+        const activeSet = new Set(payload.activeIds);
+        setMessages((prev) => {
+          const filtered = prev.filter((m) => activeSet.has(m.msgId));
+          if (filtered.length === prev.length) {
+            return prev;
+          }
+          void saveCachedMessages(deviceKeys.userId, filtered);
+          return filtered;
+        });
+      } catch {
+        // Ignore malformed sync payload
+      }
+    });
 
     return () => {
       cancelled = true;
@@ -269,6 +294,38 @@ export function useChatController() {
   const handleDismissTamperAlert = useCallback((peerId: string) => {
     setBlockedTamperByPeer((prev) => ({ ...prev, [peerId]: 0 }));
   }, []);
+
+  const handleRecallMessage = useCallback(
+    async (msgId: string) => {
+      if (!deviceKeys) {
+        return;
+      }
+      const res = await apiRecallMessage(msgId);
+      if (res.ok) {
+        setMessages((prev) => {
+          const next = prev.filter((m) => m.msgId !== msgId);
+          void saveCachedMessages(deviceKeys.userId, next);
+          return next;
+        });
+      }
+    },
+    [deviceKeys],
+  );
+
+  const handleClearConversation = useCallback(async () => {
+    if (!deviceKeys || !activePeerId) {
+      return;
+    }
+    const res = await apiClearConversation(activePeerId);
+    if (res.ok) {
+      setMessages((prev) => {
+        const next = prev.filter((m) => m.peerId !== activePeerId);
+        void saveCachedMessages(deviceKeys.userId, next);
+        return next;
+      });
+      setBlockedTamperByPeer((prev) => ({ ...prev, [activePeerId]: 0 }));
+    }
+  }, [deviceKeys, activePeerId]);
 
   const handleSendMessage = useCallback(
     async (plaintext: string): Promise<string | null> => {
@@ -453,6 +510,8 @@ export function useChatController() {
     handleClearActivePeer: () => setActivePeerId(null),
     handleAckKeyChange,
     handleDismissTamperAlert,
+    handleRecallMessage,
+    handleClearConversation,
     handleSendMessage,
     handleResetKeys,
     handleLogout,

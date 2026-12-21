@@ -271,7 +271,6 @@ export async function decryptMessageEnvelope(params: {
   if (params.pinnedPeerIkSignPub && envelope.senderIkSignPub !== params.pinnedPeerIkSignPub) {
     throw new CryptoValidationError('ERR_MITM_PREKEY_SIGNATURE', 'Sender identity key mismatch');
   }
-  params.replayGuard?.assertFresh(envelope.msgId);
 
   const aadBytes = buildCanonicalAadBytes({
     v: envelope.v,
@@ -297,6 +296,7 @@ export async function decryptMessageEnvelope(params: {
     throw new CryptoValidationError('ERR_SIGNATURE_VERIFICATION_FAILED', 'Verify-before-Decrypt rejected envelope');
   }
   const signatureMs = performance.now() - tSig0;
+  params.replayGuard?.assertFresh(envelope.msgId);
 
   const tDh0 = performance.now();
   const encKey = await computeRecipientSharedKey(recipientKeys, envelope);

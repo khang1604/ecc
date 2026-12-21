@@ -7,7 +7,12 @@ import {
 } from '@/lib/protocol/schemas';
 import { writeAuditLog } from '@/lib/server/audit-log';
 import { requireAuth } from '@/lib/server/auth';
-import { insertEncryptedMessage, listEncryptedMessagesForUser } from '@/lib/server/db/messages-repo';
+import {
+  clearConversationForUser,
+  deleteMessageForSender,
+  insertEncryptedMessage,
+  listEncryptedMessagesForUser,
+} from '@/lib/server/db/messages-repo';
 import { findUserById, touchUserLastSeen } from '@/lib/server/db/users-repo';
 import { jsendError, jsendSuccess } from '@/lib/server/jsend';
 import { enforceRateLimit } from '@/lib/server/rate-limit';
@@ -99,5 +104,53 @@ export async function GET(req: NextRequest) {
       detail: err instanceof Error ? err.message.slice(0, 180) : 'message fetch failed',
     });
     return jsendError('INTERNAL_ERROR', 'Failed fetching messages', 500);
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  const auth = await requireAuth(req);
+  if (!auth) {
+    return jsendError('UNAUTHORIZED', 'Authentication required', 401);
+  }
+
+  const clientIp = getClientIp(req);
+  const messageId = req.nextUrl.searchParams.get('messageId');
+  const peerId = req.nextUrl.searchParams.get('peerId');
+
+  try {
+    const rate = await enforceRateLimit(`msg-del:${auth.userId}`, 60, 60);
+    if (!rate.allowed) {
+      return jsendError('RATE_LIMITED', 'Delete rate limit exceeded', 429);
+    }
+
+    if (messageId) {
+      if (!uuidSchema.safeParse(messageId).success) {
+        return jsendError('VALIDATION_ERROR', 'Invalid message identifier', 400);
+      }
+      const deleted = await deleteMessageForSender(auth.userId, messageId);
+      if (!deleted) {
+        return jsendError('FORBIDDEN', 'Only the message sender can recall this message', 403);
+      }
+      return jsendSuccess({ deletedCount: 1, messageId }, 'Message recalled');
+    }
+
+    if (peerId) {
+      if (!uuidSchema.safeParse(peerId).success) {
+        return jsendError('VALIDATION_ERROR', 'Invalid peer identifier', 400);
+      }
+      const deletedCount = await clearConversationForUser(auth.userId, peerId);
+      return jsendSuccess({ deletedCount, peerId }, 'Conversation cleared');
+    }
+
+    return jsendError('VALIDATION_ERROR', 'Either messageId or peerId is required', 400);
+  } catch (err: unknown) {
+    writeAuditLog({
+      eventType: 'INTERNAL_ERROR',
+      userId: auth.userId,
+      clientIp,
+      status: 'error',
+      detail: err instanceof Error ? err.message.slice(0, 180) : 'message delete failed',
+    });
+    return jsendError('INTERNAL_ERROR', 'Failed deleting message', 500);
   }
 }

@@ -74,6 +74,8 @@ export default function HomePage() {
             ctrl.handleDismissTamperAlert(ctrl.activePeer.id);
           }
         }}
+        onRecallMessage={ctrl.handleRecallMessage}
+        onClearConversation={ctrl.handleClearConversation}
         onMobileBack={ctrl.handleClearActivePeer}
         onOpenSecurity={(msgId) => {
           if (msgId) {

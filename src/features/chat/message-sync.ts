@@ -102,11 +102,6 @@ export async function decryptServerBatch(params: {
       continue;
     }
     if (isPlaintextDemoEnvelope(row.envelope)) {
-      try {
-        params.replayGuard.assertFresh(row.id);
-      } catch {
-        continue;
-      }
       items.push({
         msgId: row.id,
         seq: Number(row.seq),
