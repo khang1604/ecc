@@ -5,7 +5,6 @@ import { Check, CheckCheck, ChevronLeft, Lock, LockOpen, Send, ShieldAlert } fro
 import type { DirectoryUser } from '@/features/chat/api-client';
 import { formatShortTime, getAvatarStyle } from '@/features/shared/helpers';
 import type { DecryptedMessageItem } from '@/lib/crypto/types';
-import { PLAINTEXT_DEMO_SUITE } from '@/lib/protocol/schemas';
 
 interface ChatThreadProps {
   visibleOnMobile: boolean;
@@ -224,9 +223,6 @@ export function ChatThread({
                   {msg.text}
                 </p>
                 <div className="flex items-center justify-end gap-1.5 mt-1 text-[11px] text-[#E9EDEF]/70">
-                  {msg.suite === PLAINTEXT_DEMO_SUITE && (
-                    <span className="text-[#F59E0B] font-medium">Chưa mã hóa ·</span>
-                  )}
                   <span>{formatShortTime(msg.sentAt)}</span>
                   {msg.mine &&
                     (msg.status === 'DELIVERED' ? (
