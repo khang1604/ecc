@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AuthScreen } from '@/features/auth/AuthScreen';
 import { ChatSidebar } from '@/features/chat/ChatSidebar';
 import { ChatThread } from '@/features/chat/ChatThread';
@@ -8,11 +8,47 @@ import { useChatController } from '@/features/chat/useChatController';
 import { SecurityDrawer } from '@/features/security-drawer/SecurityDrawer';
 import { SettingsDrawer } from '@/features/settings-menu/SettingsDrawer';
 
+const DEFAULT_SIDEBAR_WIDTH = 340;
+const MIN_SIDEBAR_WIDTH = 220;
+const MAX_SIDEBAR_WIDTH = 520;
+const DEFAULT_DRAWER_WIDTH = 370;
+const MIN_DRAWER_WIDTH = 300;
+const MAX_DRAWER_WIDTH = 860;
+
+type DragTarget = 'sidebar' | 'drawer' | null;
+
 export default function HomePage() {
   const ctrl = useChatController();
   const [menuOpen, setMenuOpen] = useState(false);
   const [securityOpen, setSecurityOpen] = useState(false);
   const [selectedMsgId, setSelectedMsgId] = useState<string | null>(null);
+  const [sidebarWidth, setSidebarWidth] = useState(DEFAULT_SIDEBAR_WIDTH);
+  const [drawerWidth, setDrawerWidth] = useState(DEFAULT_DRAWER_WIDTH);
+  const [dragTarget, setDragTarget] = useState<DragTarget>(null);
+
+  useEffect(() => {
+    if (!dragTarget) {
+      return;
+    }
+    const handlePointerMove = (evt: PointerEvent) => {
+      if (dragTarget === 'sidebar') {
+        const clamped = Math.min(MAX_SIDEBAR_WIDTH, Math.max(MIN_SIDEBAR_WIDTH, evt.clientX));
+        setSidebarWidth(Math.round(clamped));
+      } else {
+        const nextWidth = window.innerWidth - evt.clientX;
+        const clamped = Math.min(MAX_DRAWER_WIDTH, Math.max(MIN_DRAWER_WIDTH, nextWidth));
+        setDrawerWidth(Math.round(clamped));
+      }
+    };
+    const handlePointerUp = () => setDragTarget(null);
+
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', handlePointerUp);
+    return () => {
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
+    };
+  }, [dragTarget]);
 
   if (ctrl.booting) {
     return (
@@ -37,9 +73,14 @@ export default function HomePage() {
     null;
 
   return (
-    <div className="h-full w-full flex overflow-hidden relative bg-[#0B141A]">
+    <div
+      className={`h-full w-full flex overflow-hidden relative bg-[#0B141A] ${
+        dragTarget ? 'select-none cursor-col-resize' : ''
+      }`}
+    >
       <ChatSidebar
         visibleOnMobile={!ctrl.activePeerId}
+        widthPx={sidebarWidth}
         searchQuery={ctrl.searchQuery}
         onSearchChange={ctrl.setSearchQuery}
         users={ctrl.users}
@@ -52,6 +93,19 @@ export default function HomePage() {
           setSecurityOpen(false);
         }}
         onOpenMenu={() => setMenuOpen(true)}
+      />
+
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Kéo để chỉnh độ rộng danh sách trò chuyện"
+        title="Kéo để chỉnh độ rộng"
+        onPointerDown={(e) => {
+          e.preventDefault();
+          setDragTarget('sidebar');
+        }}
+        onDoubleClick={() => setSidebarWidth(DEFAULT_SIDEBAR_WIDTH)}
+        className="hidden md:block w-1.5 shrink-0 cursor-col-resize bg-transparent hover:bg-[#00A884]/50 active:bg-[#00A884] transition-colors"
       />
 
       <ChatThread
@@ -91,8 +145,24 @@ export default function HomePage() {
         }}
       />
 
+      {securityOpen && ctrl.activePeer && (
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Kéo để chỉnh độ rộng ngăn thông tin bảo mật"
+          title="Kéo để chỉnh độ rộng"
+          onPointerDown={(e) => {
+            e.preventDefault();
+            setDragTarget('drawer');
+          }}
+          onDoubleClick={() => setDrawerWidth(DEFAULT_DRAWER_WIDTH)}
+          className="hidden md:block w-1.5 shrink-0 cursor-col-resize bg-transparent hover:bg-[#00A884]/50 active:bg-[#00A884] transition-colors"
+        />
+      )}
+
       <SecurityDrawer
         open={securityOpen}
+        widthPx={drawerWidth}
         activePeer={ctrl.activePeer}
         activeSuite={ctrl.activeSuite}
         selectedMessage={selectedMessage}

@@ -8,6 +8,7 @@ import type { DecryptedMessageItem } from '@/lib/crypto/types';
 
 interface ChatSidebarProps {
   visibleOnMobile: boolean;
+  widthPx: number;
   searchQuery: string;
   onSearchChange: (q: string) => void;
   users: DirectoryUser[];
@@ -20,6 +21,7 @@ interface ChatSidebarProps {
 
 export function ChatSidebar({
   visibleOnMobile,
+  widthPx,
   searchQuery,
   onSearchChange,
   users,
@@ -31,9 +33,10 @@ export function ChatSidebar({
 }: ChatSidebarProps) {
   return (
     <aside
+      style={{ '--sidebar-w': `${widthPx}px` } as React.CSSProperties}
       className={`${
         visibleOnMobile ? 'flex' : 'hidden md:flex'
-      } w-full md:w-[330px] lg:w-[350px] shrink-0 h-full flex-col bg-[#111B21] border-r border-[#8696A0]/15`}
+      } w-full md:w-[var(--sidebar-w)] shrink-0 h-full flex-col bg-[#111B21] border-r border-[#8696A0]/15`}
     >
       <div className="h-14 px-3 flex items-center gap-2 shrink-0 border-b border-[#8696A0]/15">
         <button

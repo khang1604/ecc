@@ -17,6 +17,7 @@ import {
 
 interface SecurityDrawerProps {
   open: boolean;
+  widthPx: number;
   activePeer: DirectoryUser | null;
   activeSuite: CipherSuiteId;
   selectedMessage: DecryptedMessageItem | null;
@@ -25,6 +26,7 @@ interface SecurityDrawerProps {
 
 export function SecurityDrawer({
   open,
+  widthPx,
   activePeer,
   activeSuite,
   selectedMessage,
@@ -82,7 +84,8 @@ export function SecurityDrawer({
 
   return (
     <aside
-      className="fixed md:static inset-y-0 right-0 z-40 w-full max-w-[370px] h-full flex flex-col bg-[#111B21] border-l border-[#8696A0]/15 shadow-2xl md:shadow-none"
+      style={{ '--drawer-w': `${widthPx}px` } as React.CSSProperties}
+      className="fixed md:static inset-y-0 right-0 z-40 w-full max-w-[370px] md:max-w-none md:w-[var(--drawer-w)] shrink-0 h-full flex flex-col bg-[#111B21] border-l border-[#8696A0]/15 shadow-2xl md:shadow-none"
       aria-label="Thông tin bảo mật"
     >
       <div className="h-14 px-4 flex items-center justify-between shrink-0 border-b border-[#8696A0]/15">
@@ -137,13 +140,13 @@ export function SecurityDrawer({
             </div>
             <div className="space-y-1">
               <div className="text-[#8696A0]">Bản mã lưu trên máy chủ</div>
-              <div className="font-mono text-[#E9EDEF] break-all p-2 rounded-lg bg-[#0B141A]">
+              <div className="font-mono text-[#E9EDEF] break-all p-2 rounded-lg bg-[#0B141A] resize-y overflow-auto min-h-[48px]">
                 {displayedPayload}
               </div>
             </div>
             <div className="space-y-1">
               <div className="text-[#8696A0]">Chữ ký số</div>
-              <div className="font-mono text-[#E9EDEF] break-all p-2 rounded-lg bg-[#0B141A]">
+              <div className="font-mono text-[#E9EDEF] break-all p-2 rounded-lg bg-[#0B141A] resize-y overflow-auto min-h-[48px]">
                 {displayedSignature}
               </div>
             </div>
@@ -163,7 +166,7 @@ export function SecurityDrawer({
           </button>
 
           {showRawJson && (
-            <pre className="p-3 rounded-xl font-mono overflow-x-auto leading-relaxed whitespace-pre-wrap break-all bg-[#0B141A] border border-[#8696A0]/15 text-[#E9EDEF]">
+            <pre className="p-3 rounded-xl font-mono overflow-auto resize-y min-h-[180px] leading-relaxed whitespace-pre-wrap break-all bg-[#0B141A] border border-[#8696A0]/15 text-[#E9EDEF]">
               {JSON.stringify(auditRecord ?? displayedEnvelope, null, 2)}
             </pre>
           )}
