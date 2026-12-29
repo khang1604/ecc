@@ -118,19 +118,19 @@ export function AuthScreen({ pendingKeySetupUser, onAuthenticated }: AuthScreenP
   }
 
   return (
-    <main className="h-full w-full flex items-center justify-center p-4 bg-[#0B141A]">
-      <div className="w-full max-w-sm rounded-2xl p-6 sm:p-7 space-y-5 shadow-2xl bg-[#111B21] border border-[#8696A0]/20">
+    <main className="h-full w-full flex items-center justify-center p-4 bg-[#F1F5F9]">
+      <div className="w-full max-w-sm rounded-2xl p-6 sm:p-7 space-y-5 shadow-lg bg-white border border-slate-200">
         <div className="text-center space-y-2">
-          <div className="w-12 h-12 rounded-2xl mx-auto flex items-center justify-center bg-[#00A884]/15 text-[#00A884]">
+          <div className="w-12 h-12 rounded-2xl mx-auto flex items-center justify-center bg-[#F0FDFA] text-[#0F766E] border border-[#CCFBF1]">
             <MessageSquare className="w-6 h-6" aria-hidden="true" />
           </div>
-          <h1 className="text-xl font-semibold tracking-tight text-[#E9EDEF]">Tin nhắn bảo mật</h1>
-          <p className="text-xs leading-relaxed text-[#8696A0]">
+          <h1 className="text-xl font-semibold tracking-tight text-[#0F172A]">Tin nhắn bảo mật</h1>
+          <p className="text-xs leading-relaxed text-[#475569]">
             Đăng nhập hoặc tạo tài khoản mới để bắt đầu trò chuyện.
           </p>
         </div>
 
-        <div className="grid grid-cols-2 gap-1 p-1 rounded-xl text-xs font-medium bg-[#202C33]">
+        <div className="grid grid-cols-2 gap-1 p-1 rounded-xl text-xs font-medium bg-[#F1F5F9] border border-slate-200">
           <button
             type="button"
             onClick={() => {
@@ -138,7 +138,9 @@ export function AuthScreen({ pendingKeySetupUser, onAuthenticated }: AuthScreenP
               setErrorMsg(null);
             }}
             className={`focus-ring cursor-pointer py-2 rounded-lg transition-colors ${
-              mode === 'login' ? 'bg-[#111B21] text-[#E9EDEF]' : 'text-[#8696A0]'
+              mode === 'login'
+                ? 'bg-white text-[#0F172A] shadow-sm font-semibold'
+                : 'text-[#475569] hover:text-[#0F172A]'
             }`}
           >
             Đăng nhập
@@ -151,7 +153,9 @@ export function AuthScreen({ pendingKeySetupUser, onAuthenticated }: AuthScreenP
               setNeedsNewDeviceKeys(null);
             }}
             className={`focus-ring cursor-pointer py-2 rounded-lg transition-colors ${
-              mode === 'register' ? 'bg-[#111B21] text-[#E9EDEF]' : 'text-[#8696A0]'
+              mode === 'register'
+                ? 'bg-white text-[#0F172A] shadow-sm font-semibold'
+                : 'text-[#475569] hover:text-[#0F172A]'
             }`}
           >
             Tạo tài khoản
@@ -161,16 +165,16 @@ export function AuthScreen({ pendingKeySetupUser, onAuthenticated }: AuthScreenP
         {errorMsg && (
           <div
             role="alert"
-            className="p-3 rounded-xl text-xs leading-relaxed bg-[#F15C6D]/15 border border-[#F15C6D]/40 text-[#E9EDEF]"
+            className="p-3 rounded-xl text-xs leading-relaxed bg-[#FEF2F2] border border-[#FCA5A5] text-[#991B1B]"
           >
             {errorMsg}
           </div>
         )}
 
         {activeNewDeviceUser ? (
-          <div className="p-3.5 rounded-xl space-y-2.5 bg-[#F59E0B]/10 border border-[#F59E0B]/40 text-xs">
-            <div className="font-semibold text-[#F59E0B]">Thiết bị mới chưa có khóa bí mật</div>
-            <p className="text-[#E9EDEF]/90 leading-relaxed">
+          <div className="p-3.5 rounded-xl space-y-2.5 bg-[#FFFBEB] border border-[#FCD34D] text-xs">
+            <div className="font-semibold text-[#92400E]">Thiết bị mới chưa có khóa bí mật</div>
+            <p className="text-[#78350F] leading-relaxed">
               Khóa bí mật chỉ được lưu trên thiết bị của bạn và không lưu trên máy chủ. Hãy tạo
               khóa mới cho máy này để tiếp tục nhắn tin.
             </p>
@@ -178,7 +182,7 @@ export function AuthScreen({ pendingKeySetupUser, onAuthenticated }: AuthScreenP
               type="button"
               disabled={loading}
               onClick={handleConfirmNewDeviceKeys}
-              className="focus-ring cursor-pointer w-full py-2 min-h-[42px] rounded-lg font-semibold text-[#0B141A] bg-[#F59E0B] hover:bg-[#FBBF24] disabled:opacity-60"
+              className="focus-ring cursor-pointer w-full py-2 min-h-[44px] rounded-lg font-semibold text-white bg-[#B45309] hover:bg-[#92400E] transition-colors disabled:opacity-60"
             >
               {loading ? 'Đang tạo khóa...' : 'Tạo khóa mới cho máy này'}
             </button>
@@ -186,7 +190,7 @@ export function AuthScreen({ pendingKeySetupUser, onAuthenticated }: AuthScreenP
         ) : (
           <form onSubmit={handleFormSubmit} className="space-y-3.5">
             <div className="space-y-1.5">
-              <label htmlFor="auth-user" className="block text-xs font-medium text-[#8696A0]">
+              <label htmlFor="auth-user" className="block text-xs font-medium text-[#334155]">
                 Tên đăng nhập
               </label>
               <input
@@ -197,11 +201,11 @@ export function AuthScreen({ pendingKeySetupUser, onAuthenticated }: AuthScreenP
                 placeholder="Nhập tên đăng nhập"
                 autoComplete="username"
                 required
-                className="focus-ring w-full px-3.5 py-2.5 min-h-[44px] rounded-xl text-sm bg-[#2A3942] border border-[#8696A0]/20 text-[#E9EDEF] placeholder:text-[#8696A0]"
+                className="focus-ring w-full px-3.5 py-2.5 min-h-[44px] rounded-xl text-sm bg-[#F8FAFC] border border-slate-300 text-[#0F172A] placeholder:text-[#64748B]"
               />
             </div>
             <div className="space-y-1.5">
-              <label htmlFor="auth-pass" className="block text-xs font-medium text-[#8696A0]">
+              <label htmlFor="auth-pass" className="block text-xs font-medium text-[#334155]">
                 Mật khẩu
               </label>
               <input
@@ -212,13 +216,13 @@ export function AuthScreen({ pendingKeySetupUser, onAuthenticated }: AuthScreenP
                 placeholder="Ít nhất 8 ký tự"
                 autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                 required
-                className="focus-ring w-full px-3.5 py-2.5 min-h-[44px] rounded-xl text-sm bg-[#2A3942] border border-[#8696A0]/20 text-[#E9EDEF] placeholder:text-[#8696A0]"
+                className="focus-ring w-full px-3.5 py-2.5 min-h-[44px] rounded-xl text-sm bg-[#F8FAFC] border border-slate-300 text-[#0F172A] placeholder:text-[#64748B]"
               />
             </div>
             <button
               type="submit"
               disabled={loading}
-              className="focus-ring cursor-pointer w-full py-2.5 min-h-[44px] rounded-xl text-sm font-semibold text-white bg-[#00A884] hover:bg-[#06CF9C] transition-colors disabled:opacity-60"
+              className="focus-ring cursor-pointer w-full py-2.5 min-h-[44px] rounded-xl text-sm font-semibold text-white bg-[#0F766E] hover:bg-[#115E59] transition-colors disabled:opacity-60"
             >
               {loading
                 ? 'Đang xử lý...'
@@ -229,8 +233,8 @@ export function AuthScreen({ pendingKeySetupUser, onAuthenticated }: AuthScreenP
           </form>
         )}
 
-        <div className="flex items-center justify-center gap-1.5 text-xs pt-1 text-[#8696A0]">
-          <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+        <div className="flex items-center justify-center gap-1.5 text-xs pt-1 text-[#475569]">
+          <Lock className="w-3.5 h-3.5 text-[#0F766E]" aria-hidden="true" />
           <span>Tin nhắn được mã hóa đầu cuối</span>
         </div>
       </div>

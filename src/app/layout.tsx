@@ -26,7 +26,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="vi" className={`${ibmPlexSans.variable} ${jetbrainsMono.variable}`}>
-      <body className="m-0 p-0 h-screen overflow-hidden antialiased bg-[#0B141A] text-[#E9EDEF]">
+      <body className="m-0 p-0 h-screen overflow-hidden antialiased bg-[#F1F5F9] text-[#0F172A]">
         {children}
       </body>
     </html>

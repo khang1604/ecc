@@ -1,17 +1,17 @@
 @import "tailwindcss";
 
 :root {
-  --chat-bg: #0B141A;
-  --panel-bg: #111B21;
-  --panel-elevated: #202C33;
-  --input-bg: #2A3942;
-  --bubble-out: #005C4B;
-  --ink-main: #E9EDEF;
-  --ink-muted: #8696A0;
-  --brand: #00A884;
-  --brand-hover: #06CF9C;
-  --danger: #F15C6D;
-  --warning: #F59E0B;
+  --chat-bg: #F1F5F9;
+  --panel-bg: #FFFFFF;
+  --panel-elevated: #F8FAFC;
+  --input-bg: #F8FAFC;
+  --bubble-out: #0F766E;
+  --ink-main: #0F172A;
+  --ink-muted: #475569;
+  --brand: #0F766E;
+  --brand-hover: #115E59;
+  --danger: #B91C1C;
+  --warning: #92400E;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -39,7 +39,7 @@ body {
 
 .chat-wallpaper {
   background-color: var(--chat-bg);
-  background-image: radial-gradient(rgba(134, 150, 160, 0.08) 1px, transparent 1px);
+  background-image: radial-gradient(rgba(15, 23, 42, 0.08) 1px, transparent 1px);
   background-size: 24px 24px;
 }
 

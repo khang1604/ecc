@@ -1,7 +1,16 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, CheckCheck, ChevronLeft, Lock, LockOpen, Send, ShieldAlert, Trash2 } from 'lucide-react';
+import {
+  Check,
+  CheckCheck,
+  ChevronLeft,
+  Lock,
+  LockOpen,
+  Send,
+  ShieldAlert,
+  Trash2,
+} from 'lucide-react';
 import type { DirectoryUser } from '@/features/chat/api-client';
 import { formatShortTime, getAvatarStyle } from '@/features/shared/helpers';
 import type { DecryptedMessageItem } from '@/lib/crypto/types';
@@ -63,12 +72,14 @@ export function ChatThread({
   if (!activePeer) {
     return (
       <section className="hidden md:flex flex-1 h-full items-center justify-center chat-wallpaper p-6">
-        <div className="max-w-sm text-center space-y-3 p-6 rounded-2xl bg-[#111B21]/90 border border-[#8696A0]/15">
-          <div className="w-11 h-11 rounded-full mx-auto flex items-center justify-center bg-[#00A884]/15 text-[#00A884]">
+        <div className="max-w-sm text-center space-y-3 p-6 rounded-2xl bg-white border border-slate-200 shadow-sm">
+          <div className="w-11 h-11 rounded-full mx-auto flex items-center justify-center bg-[#F0FDFA] text-[#0F766E] border border-[#CCFBF1]">
             <Lock className="w-5 h-5" aria-hidden="true" />
           </div>
-          <p className="text-sm text-[#E9EDEF]">Chọn một người dùng để bắt đầu trò chuyện.</p>
-          <p className="text-xs text-[#8696A0]">
+          <p className="text-sm font-medium text-[#0F172A]">
+            Chọn một người dùng để bắt đầu trò chuyện.
+          </p>
+          <p className="text-xs text-[#475569] leading-relaxed">
             Tin nhắn trong cuộc trò chuyện được mã hóa đầu cuối trên thiết bị của bạn.
           </p>
         </div>
@@ -84,12 +95,12 @@ export function ChatThread({
         visibleOnMobile ? 'flex' : 'hidden md:flex'
       } flex-1 h-full flex-col min-w-0 relative`}
     >
-      <header className="h-14 px-3 sm:px-4 flex items-center justify-between gap-3 shrink-0 bg-[#111B21] border-b border-[#8696A0]/15">
+      <header className="h-14 px-3 sm:px-4 flex items-center justify-between gap-3 shrink-0 bg-white border-b border-slate-200">
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           <button
             type="button"
             onClick={onMobileBack}
-            className="md:hidden focus-ring cursor-pointer w-11 h-11 rounded-full flex items-center justify-center shrink-0 text-[#8696A0]"
+            className="md:hidden focus-ring cursor-pointer w-11 h-11 rounded-full flex items-center justify-center shrink-0 text-[#475569] hover:bg-slate-100"
             aria-label="Quay lại"
           >
             <ChevronLeft className="w-5 h-5" aria-hidden="true" />
@@ -98,21 +109,21 @@ export function ChatThread({
           <button
             type="button"
             onClick={() => onOpenSecurity()}
-            className="focus-ring cursor-pointer flex items-center gap-3 text-left min-w-0 rounded-lg py-1 pr-2"
+            className="focus-ring cursor-pointer flex items-center gap-3 text-left min-w-0 rounded-lg py-1 pr-2 hover:bg-slate-50 transition-colors"
           >
             <div
-              className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-semibold shrink-0 text-white"
+              className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-semibold shrink-0 text-white shadow-xs"
               style={{ backgroundColor: avatar.backgroundColor }}
             >
               {avatar.initials}
             </div>
             <div className="min-w-0">
-              <div className="text-sm font-semibold truncate text-[#E9EDEF]">
+              <div className="text-sm font-semibold truncate text-[#0F172A]">
                 {activePeer.username}
               </div>
               <div
                 className={`text-xs truncate ${
-                  activePeer.online ? 'text-[#00A884]' : 'text-[#8696A0]'
+                  activePeer.online ? 'text-[#0F766E] font-medium' : 'text-[#475569]'
                 }`}
               >
                 {activePeer.online ? 'Đang hoạt động' : 'Ngoại tuyến'}
@@ -126,7 +137,7 @@ export function ChatThread({
             <button
               type="button"
               onClick={() => void onClearConversation()}
-              className="focus-ring cursor-pointer w-11 h-11 rounded-full flex items-center justify-center text-[#8696A0] hover:text-[#F15C6D] hover:bg-[#F15C6D]/15 transition-colors shrink-0"
+              className="focus-ring cursor-pointer w-11 h-11 rounded-full flex items-center justify-center text-[#475569] hover:text-[#B91C1C] hover:bg-[#FEF2F2] transition-colors shrink-0"
               aria-label="Xóa cuộc trò chuyện"
               title="Xóa cuộc trò chuyện"
             >
@@ -136,7 +147,7 @@ export function ChatThread({
           <button
             type="button"
             onClick={() => onOpenSecurity()}
-            className="focus-ring cursor-pointer w-11 h-11 rounded-full flex items-center justify-center text-[#00A884] hover:bg-[#00A884]/15 transition-colors shrink-0"
+            className="focus-ring cursor-pointer w-11 h-11 rounded-full flex items-center justify-center text-[#0F766E] hover:bg-[#F0FDFA] transition-colors shrink-0"
             aria-label="Thông tin bảo mật"
             title="Thông tin bảo mật"
           >
@@ -150,20 +161,20 @@ export function ChatThread({
           <button
             type="button"
             onClick={() => onOpenSecurity()}
-            className={`focus-ring cursor-pointer max-w-md px-3.5 py-2 rounded-xl text-center text-xs leading-relaxed flex items-center gap-2 border ${
+            className={`focus-ring cursor-pointer max-w-md px-3.5 py-2 rounded-xl text-center text-xs leading-relaxed flex items-center gap-2 border shadow-xs transition-colors ${
               encryptionEnabled
-                ? 'bg-[#202C33] text-[#8696A0] border-[#8696A0]/15'
-                : 'bg-[#F59E0B]/15 text-[#F59E0B] border-[#F59E0B]/40'
+                ? 'bg-white text-[#334155] border-slate-200 hover:bg-slate-50'
+                : 'bg-[#FFFBEB] text-[#92400E] border-[#FCD34D] font-medium'
             }`}
           >
             {encryptionEnabled ? (
               <>
-                <Lock className="w-3.5 h-3.5 shrink-0 text-[#00A884]" aria-hidden="true" />
+                <Lock className="w-3.5 h-3.5 shrink-0 text-[#0F766E]" aria-hidden="true" />
                 <span>Tin nhắn trong cuộc trò chuyện này được mã hóa đầu cuối.</span>
               </>
             ) : (
               <>
-                <LockOpen className="w-3.5 h-3.5 shrink-0 text-[#F59E0B]" aria-hidden="true" />
+                <LockOpen className="w-3.5 h-3.5 shrink-0 text-[#B45309]" aria-hidden="true" />
                 <span>Chưa bật mã hóa đầu cuối</span>
               </>
             )}
@@ -173,12 +184,12 @@ export function ChatThread({
         {blockedTamperCount > 0 && (
           <div
             role="alert"
-            className="max-w-lg mx-auto p-3 rounded-xl bg-[#F15C6D]/15 border border-[#F15C6D]/50 text-xs flex items-center justify-between gap-3"
+            className="max-w-lg mx-auto p-3 rounded-xl bg-[#FEF2F2] border border-[#FCA5A5] shadow-xs text-xs flex items-center justify-between gap-3"
           >
-            <div className="flex items-start gap-2 leading-relaxed text-[#E9EDEF]">
-              <ShieldAlert className="w-4 h-4 text-[#F15C6D] shrink-0 mt-0.5" aria-hidden="true" />
+            <div className="flex items-start gap-2 leading-relaxed text-[#7F1D1D]">
+              <ShieldAlert className="w-4 h-4 text-[#B91C1C] shrink-0 mt-0.5" aria-hidden="true" />
               <div>
-                <span className="font-semibold text-[#F15C6D]">
+                <span className="font-semibold text-[#B91C1C]">
                   Đã chặn {blockedTamperCount} tin nhắn bị can thiệp.
                 </span>{' '}
                 Chữ ký số không hợp lệ nên nội dung giả mạo đã bị hủy bỏ.
@@ -187,7 +198,7 @@ export function ChatThread({
             <button
               type="button"
               onClick={onDismissTamperAlert}
-              className="focus-ring cursor-pointer px-3 py-1.5 min-h-[36px] rounded-lg bg-[#F15C6D] text-white font-semibold shrink-0"
+              className="focus-ring cursor-pointer px-3 py-1.5 min-h-[36px] rounded-lg bg-[#B91C1C] hover:bg-[#991B1B] text-white font-semibold transition-colors shrink-0"
             >
               Đã hiểu
             </button>
@@ -197,16 +208,16 @@ export function ChatThread({
         {showKeyChangeWarning && (
           <div
             role="alert"
-            className="max-w-lg mx-auto p-3 rounded-xl bg-[#F59E0B]/15 border border-[#F59E0B]/40 text-xs flex items-center justify-between gap-3"
+            className="max-w-lg mx-auto p-3 rounded-xl bg-[#FFFBEB] border border-[#FCD34D] shadow-xs text-xs flex items-center justify-between gap-3"
           >
-            <div className="leading-relaxed text-[#E9EDEF]">
-              <span className="font-semibold text-[#F59E0B]">Khóa bảo mật đã thay đổi.</span> Người
+            <div className="leading-relaxed text-[#78350F]">
+              <span className="font-semibold text-[#92400E]">Khóa bảo mật đã thay đổi.</span> Người
               nhận vừa thiết lập lại thiết bị mới.
             </div>
             <button
               type="button"
               onClick={onAckKeyChange}
-              className="focus-ring cursor-pointer px-3 py-1.5 min-h-[36px] rounded-lg bg-[#F59E0B] text-[#0B141A] font-semibold shrink-0"
+              className="focus-ring cursor-pointer px-3 py-1.5 min-h-[36px] rounded-lg bg-[#B45309] hover:bg-[#92400E] text-white font-semibold transition-colors shrink-0"
             >
               Đã hiểu
             </button>
@@ -216,7 +227,7 @@ export function ChatThread({
         {sendError && (
           <div
             role="alert"
-            className="max-w-lg mx-auto p-3 rounded-xl bg-[#F15C6D]/15 border border-[#F15C6D]/40 text-xs text-[#E9EDEF]"
+            className="max-w-lg mx-auto p-3 rounded-xl bg-[#FEF2F2] border border-[#FCA5A5] text-xs text-[#991B1B]"
           >
             {sendError}
           </div>
@@ -232,7 +243,7 @@ export function ChatThread({
                 <button
                   type="button"
                   onClick={() => void onRecallMessage(msg.msgId)}
-                  className="focus-ring cursor-pointer w-9 h-9 rounded-full flex items-center justify-center text-[#8696A0] opacity-70 sm:opacity-0 sm:group-hover/row:opacity-100 sm:focus:opacity-100 hover:text-[#F15C6D] hover:bg-[#F15C6D]/15 transition-all shrink-0"
+                  className="focus-ring cursor-pointer w-9 h-9 rounded-full flex items-center justify-center text-[#475569] opacity-75 sm:opacity-0 sm:group-hover/row:opacity-100 sm:focus:opacity-100 hover:text-[#B91C1C] hover:bg-[#FEF2F2] transition-all shrink-0"
                   aria-label="Thu hồi tin nhắn"
                   title="Thu hồi tin nhắn"
                 >
@@ -244,19 +255,33 @@ export function ChatThread({
                 onClick={() => onOpenSecurity(msg.msgId)}
                 title="Bấm để xem thông tin bảo mật"
                 className={`focus-ring group text-left max-w-[85%] sm:max-w-[70%] px-3.5 py-2.5 rounded-2xl shadow-sm transition-all cursor-pointer ${
-                  msg.mine ? 'bg-[#005C4B] rounded-br-sm' : 'bg-[#202C33] rounded-bl-sm'
-                } ${selectedMsgId === msg.msgId ? 'ring-1 ring-[#00A884]' : ''}`}
+                  msg.mine
+                    ? 'bg-[#0F766E] text-white rounded-br-sm'
+                    : 'bg-white text-[#0F172A] border border-slate-200 rounded-bl-sm'
+                } ${
+                  selectedMsgId === msg.msgId
+                    ? 'ring-2 ring-[#0F766E] ring-offset-1 ring-offset-[#F1F5F9]'
+                    : ''
+                }`}
               >
-                <p className="text-sm leading-relaxed whitespace-pre-wrap break-words text-[#E9EDEF]">
+                <p
+                  className={`text-sm leading-relaxed whitespace-pre-wrap break-words ${
+                    msg.mine ? 'text-white' : 'text-[#0F172A]'
+                  }`}
+                >
                   {msg.text}
                 </p>
-                <div className="flex items-center justify-end gap-1.5 mt-1 text-[11px] text-[#E9EDEF]/70">
+                <div
+                  className={`flex items-center justify-end gap-1.5 mt-1 text-[11px] ${
+                    msg.mine ? 'text-[#CCFBF1]' : 'text-[#475569]'
+                  }`}
+                >
                   <span>{formatShortTime(msg.sentAt)}</span>
                   {msg.mine &&
                     (msg.status === 'DELIVERED' ? (
-                      <CheckCheck className="w-3.5 h-3.5 text-[#53BDEB]" aria-hidden="true" />
+                      <CheckCheck className="w-3.5 h-3.5 text-white" aria-hidden="true" />
                     ) : (
-                      <Check className="w-3.5 h-3.5 text-[#8696A0]" aria-hidden="true" />
+                      <Check className="w-3.5 h-3.5 text-[#CCFBF1]" aria-hidden="true" />
                     ))}
                 </div>
               </button>
@@ -268,7 +293,7 @@ export function ChatThread({
 
       <form
         onSubmit={handleSubmit}
-        className="px-3 sm:px-4 py-2.5 flex items-center gap-2 shrink-0 bg-[#111B21] border-t border-[#8696A0]/15"
+        className="px-3 sm:px-4 py-2.5 flex items-center gap-2 shrink-0 bg-white border-t border-slate-200"
       >
         <label htmlFor="msg-input" className="sr-only">
           Nhập tin nhắn
@@ -280,12 +305,12 @@ export function ChatThread({
           onChange={(e) => setDraft(e.target.value)}
           placeholder="Nhập tin nhắn..."
           autoComplete="off"
-          className="focus-ring flex-1 px-4 py-2.5 min-h-[44px] rounded-full text-sm bg-[#2A3942] text-[#E9EDEF] placeholder:text-[#8696A0]"
+          className="focus-ring flex-1 px-4 py-2.5 min-h-[44px] rounded-full text-sm bg-[#F8FAFC] border border-slate-300 text-[#0F172A] placeholder:text-[#64748B]"
         />
         <button
           type="submit"
           disabled={sending || !draft.trim()}
-          className="focus-ring cursor-pointer w-11 h-11 rounded-full flex items-center justify-center shrink-0 text-white bg-[#00A884] hover:bg-[#06CF9C] transition-colors disabled:opacity-50"
+          className="focus-ring cursor-pointer w-11 h-11 rounded-full flex items-center justify-center shrink-0 text-white bg-[#0F766E] hover:bg-[#115E59] transition-colors disabled:opacity-50"
           aria-label="Gửi tin nhắn"
         >
           <Send className="w-4 h-4" aria-hidden="true" />

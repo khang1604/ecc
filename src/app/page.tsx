@@ -52,7 +52,7 @@ export default function HomePage() {
 
   if (ctrl.booting) {
     return (
-      <main className="h-full w-full flex items-center justify-center bg-[#0B141A] text-sm text-[#8696A0]">
+      <main className="h-full w-full flex items-center justify-center bg-[#F1F5F9] text-sm text-[#475569]">
         Đang tải dữ liệu...
       </main>
     );
@@ -74,7 +74,7 @@ export default function HomePage() {
 
   return (
     <div
-      className={`h-full w-full flex overflow-hidden relative bg-[#0B141A] ${
+      className={`h-full w-full flex overflow-hidden relative bg-[#F1F5F9] text-[#0F172A] ${
         dragTarget ? 'select-none cursor-col-resize' : ''
       }`}
     >
@@ -105,7 +105,7 @@ export default function HomePage() {
           setDragTarget('sidebar');
         }}
         onDoubleClick={() => setSidebarWidth(DEFAULT_SIDEBAR_WIDTH)}
-        className="hidden md:block w-1.5 shrink-0 cursor-col-resize bg-transparent hover:bg-[#00A884]/50 active:bg-[#00A884] transition-colors"
+        className="hidden md:block w-1.5 shrink-0 cursor-col-resize bg-slate-200/70 hover:bg-[#0F766E]/60 active:bg-[#0F766E] transition-colors"
       />
 
       <ChatThread
@@ -156,7 +156,7 @@ export default function HomePage() {
             setDragTarget('drawer');
           }}
           onDoubleClick={() => setDrawerWidth(DEFAULT_DRAWER_WIDTH)}
-          className="hidden md:block w-1.5 shrink-0 cursor-col-resize bg-transparent hover:bg-[#00A884]/50 active:bg-[#00A884] transition-colors"
+          className="hidden md:block w-1.5 shrink-0 cursor-col-resize bg-slate-200/70 hover:bg-[#0F766E]/60 active:bg-[#0F766E] transition-colors"
         />
       )}
 
