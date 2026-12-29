@@ -80,9 +80,3 @@ export interface TelemetryRecord {
   signatureMs: number;
   totalMs: number;
 }
-
-export interface AttackSimulationResult {
-  kind: 'tamper' | 'mitm';
-  blocked: boolean;
-  elapsedMs: number;
-}

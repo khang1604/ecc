@@ -29,11 +29,6 @@ import {
   verifyPeerPrekeyBundle,
 } from '@/lib/crypto/protocol';
 import {
-  computeSafetyNumber,
-  simulateCiphertextTamper,
-  simulateMitmKeySwap,
-} from '@/lib/crypto/safety-number';
-import {
   generateMasterWrappingKey,
   unwrapCurve25519Secrets,
   wrapCurve25519Secrets,
@@ -173,9 +168,6 @@ describe('ECC E2EE Protocol Security & Correctness Suite', () => {
       }),
     ).rejects.toMatchObject({ code: 'ERR_SIGNATURE_VERIFICATION_FAILED' });
 
-    const sim = await simulateCiphertextTamper(envelope);
-    expect(sim.blocked).toBe(true);
-
     // Independent AEAD tag verification if signature layer were bypassed
     const key = new Uint8Array(32).fill(7);
     const aad1 = buildCanonicalAadBytes({
@@ -225,9 +217,6 @@ describe('ECC E2EE Protocol Security & Correctness Suite', () => {
     await expect(verifyPeerPrekeyBundle(tamperedBundle)).rejects.toMatchObject({
       code: 'ERR_MITM_PREKEY_SIGNATURE',
     });
-
-    const mitmSim = await simulateMitmKeySwap(bobP256);
-    expect(mitmSim.blocked).toBe(true);
   });
 
   it('SEC-04 rejects Invalid Curve points on P-256 and X25519 low-order points', () => {
@@ -284,12 +273,36 @@ describe('ECC E2EE Protocol Security & Correctness Suite', () => {
     ).toThrow(CryptoValidationError);
   });
 
-  it('computes identical symmetric 60-digit Safety Number for both parties', () => {
-    const a = computeSafetyNumber('alice-id', 'KEY_A', 'bob-id', 'KEY_B');
-    const b = computeSafetyNumber('bob-id', 'KEY_B', 'alice-id', 'KEY_A');
-    expect(a).toHaveLength(12);
-    expect(a.every((group) => /^\d{5}$/.test(group))).toBe(true);
-    expect(a).toEqual(b);
+  it('SEC-02 detects 1-bit ciphertext and AAD tamper on NIST P-256 (ECDSA + AES-256-GCM)', async () => {
+    const { alice, bob, getPeerBundle } = await createTestActors();
+    const { envelope } = await encryptMessageEnvelope({
+      senderKeys: alice,
+      peerBundle: getPeerBundle('ECC-P256-AESGCM-v1', true),
+      plaintext: 'P-256 tamper verification',
+    });
+
+    const flippedCipher = new Uint8Array(fromBase64(envelope.ciphertext));
+    flippedCipher[0] ^= 0x01;
+    await expect(
+      decryptMessageEnvelope({
+        envelope: { ...envelope, ciphertext: toBase64(flippedCipher) },
+        recipientKeys: bob,
+      }),
+    ).rejects.toMatchObject({ code: 'ERR_SIGNATURE_VERIFICATION_FAILED' });
+
+    await expect(
+      decryptMessageEnvelope({
+        envelope: { ...envelope, msgId: '88888888-8888-4888-8888-888888888888' },
+        recipientKeys: bob,
+      }),
+    ).rejects.toMatchObject({ code: 'ERR_SIGNATURE_VERIFICATION_FAILED' });
+
+    await expect(
+      decryptMessageEnvelope({
+        envelope: { ...envelope, recipientId: alice.userId },
+        recipientKeys: bob,
+      }),
+    ).rejects.toMatchObject({ code: 'ERR_INVALID_INPUT' });
   });
 
   it('Master Wrapping Key protects Curve25519 secrets with non-extractable AES-256-GCM and AAD binding', async () => {
